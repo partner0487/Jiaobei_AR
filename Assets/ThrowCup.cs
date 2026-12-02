@@ -27,25 +27,29 @@ public class ThrowCup : MonoBehaviour
     public Rigidbody rb2;
     public Transform cam;
 
-    [Header("Hold（雙手捧筊：兩筊平面相貼，凸面朝外）")]
+    [Header("Hold（雙手捧筊：兩片平放在掌心，左右並排、凹側相對、一正一反）")]
     [Tooltip("關掉就用場景裡擺好的位置")]
     public bool useHoldPose = true;
     [Tooltip("兩筊中心在相機座標的位置（右、上、前，公尺）")]
-    public Vector3 holdOffset = new Vector3(0f, -0.07f, 0.34f);
-    [Tooltip("兩筊平面之間的縫隙（公尺），避免一放手就互相卡住")]
-    public float holdGap = 0.004f;
+    public Vector3 holdOffset = new Vector3(0f, -0.06f, 0.42f);
+    [Tooltip("兩片之間的縫隙（公尺）")]
+    public float holdGap = 0.01f;
+    [Tooltip("掌心朝鏡頭傾斜的角度（度），讓捧著時看得到筊面")]
+    public float holdFaceTilt = 45f;
+    [Tooltip("哪一片平面朝上（0 = 左手、1 = 右手），另一片凸面朝上")]
+    [Range(0, 1)] public int flatUpCupIndex = 1;
 
     [Header("Reach（按下擲筊後，雙手捧筊伸到要落筊的地方上方）")]
     [Tooltip("關掉就在手上（相機前方）直接鬆手")]
     public bool reachOverTarget = true;
     [Tooltip("鬆手時筊杯離地面的高度（公尺）")]
-    public float dropHeight = 0.6f;
+    public float dropHeight = 0.8f;
     [Tooltip("伸手的時間（秒）")]
-    public float reachDuration = 0.4f;
+    public float reachDuration = 0.5f;
     [Tooltip("伸手時雙手隨機傾斜的角度（度）：前後俯仰與左右翻轉，兩片一起轉、不會互相卡住")]
-    public Vector2 reachTiltJitter = new Vector2(45f, 30f);
+    public Vector2 reachTiltJitter = new Vector2(8f, 8f);
     [Tooltip("落筊點與相機的水平距離限制（公尺）")]
-    public Vector2 dropDistanceRange = new Vector2(0.4f, 2.5f);
+    public Vector2 dropDistanceRange = new Vector2(0.35f, 0.65f);
     [Tooltip("偵測不到地面時，假設地面在相機下方多少公尺")]
     public float fallbackFloorDepth = 1.2f;
 
@@ -131,28 +135,41 @@ public class ThrowCup : MonoBehaviour
             PlaceInHands();
     }
 
-    /// <summary>
-    /// 雙手捧筊的姿勢（相機座標）。index 0 = 靠近鏡頭那片（凸面朝鏡頭），1 = 後面那片。
-    /// 兩片平面相對、牛角朝上，從鏡頭看是一個完整的紅色月牙。
-    /// </summary>
+    /// <summary>雙手捧筊的姿勢（相機座標）：掌心朝鏡頭微傾。index 0 = 左手，1 = 右手。</summary>
     public Pose GetHoldPose(int index, Rigidbody rb, Vector3 lossyScale)
     {
-        bool near = index == 0;
-        // 平面法向量要指向另一片：近的那片朝前 (+Z)，遠的朝後 (-Z)
-        Vector3 flatTarget = near ? Vector3.forward : Vector3.back;
-        Vector3 n = flatFaceLocalNormal.normalized;
-        // 長軸 (本地 Z) 左右相反，兩片的牛角才會同向
-        Vector3 lengthTarget = near ? Vector3.right : Vector3.left;
-        // 先讓本地 Z→長軸方向、本地平面法向量→flatTarget
-        Quaternion rot = Quaternion.LookRotation(lengthTarget, n.y < 0f ? -flatTarget : flatTarget);
+        return PairPose(index, rb, lossyScale, Quaternion.identity, holdOffset, holdFaceTilt);
+    }
 
-        // 把模型「平面中心」對到捧筊位置（模型原點在角落，不在中心）
+    /// <summary>
+    /// 兩片平放、左右並排的姿勢。frame 決定「前方 / 上方」，faceTilt 讓整組往鏡頭傾斜。
+    /// 每片的長軸朝前、彎月凹側朝向另一片；flatUpCupIndex 那片平面朝上，另一片凸面朝上。
+    /// </summary>
+    Pose PairPose(int index, Rigidbody rb, Vector3 lossyScale, Quaternion frame, Vector3 center, float faceTilt)
+    {
+        bool left = index == 0;
+        bool flatUp = index == flatUpCupIndex;
+        Quaternion tilt = Quaternion.Euler(-faceTilt, 0f, 0f);
+        Vector3 up = tilt * Vector3.up;        // 掌心朝向
+        Vector3 fwd = tilt * Vector3.forward;  // 指尖方向（長軸）
+        Vector3 right = tilt * Vector3.right;
+
+        // 本模型平面朝本地 -Y、彎月外弧在本地 +X。LookRotation 讓本地 X = up × forward。
+        // 凸面朝上：本地 +Y → up；平面朝上：本地 +Y → -up，同時長軸反向，外弧才維持在同一側。
+        Vector3 n = flatFaceLocalNormal.normalized;
+        Vector3 convexUp = n.y < 0f ? up : -up;
+        Vector3 localY = flatUp ? -convexUp : convexUp;
+        // 右手那片外弧朝右、左手那片外弧朝左 → 兩片凹側相對
+        bool outerRight = !left;
+        // 本地 X = cross(localY, localZ)；依需要的外弧方向選長軸正反
+        Vector3 localZ = Vector3.Dot(Vector3.Cross(localY, fwd), right) > 0f == outerRight ? fwd : -fwd;
+        Quaternion rot = frame * Quaternion.LookRotation(localZ, localY);
+
+        // 以模型包圍盒中心對位（模型原點在角落）
         Bounds b = rb.GetComponent<MeshFilter>().sharedMesh.bounds;
-        // 平面在包圍盒朝 n 方向的那一面上：中心往 n 移動半個厚度
-        Vector3 absN = new Vector3(Mathf.Abs(n.x), Mathf.Abs(n.y), Mathf.Abs(n.z));
-        Vector3 flatCenter = b.center + n * Vector3.Dot(absN, b.extents);
-        Vector3 target = holdOffset + flatTarget * (-holdGap * 0.5f);
-        Vector3 pos = target - rot * Vector3.Scale(lossyScale, flatCenter);
+        float halfSpacing = (b.size.x * lossyScale.x + holdGap) * 0.5f;
+        Vector3 cupCenter = center + frame * right * (left ? -halfSpacing : halfSpacing);
+        Vector3 pos = cupCenter - rot * Vector3.Scale(lossyScale, b.center);
         return new Pose(pos, rot);
     }
 
@@ -341,18 +358,16 @@ public class ThrowCup : MonoBehaviour
         return f.normalized;
     }
 
-    /// <summary>伸手後的姿勢：兩片維持捧筊的相對位置、扶正（不跟著手機俯仰），停在落筊點上方 dropHeight。</summary>
+    /// <summary>伸手後的姿勢：雙手放平，兩片一樣平放並排（一正一反），停在落筊點上方 dropHeight。</summary>
     public void GetDropPoses(Vector3 floorTarget, Vector3 camForward, out Pose pose1, out Pose pose2)
     {
         Quaternion level = Quaternion.LookRotation(FlatForward(camForward, Vector3.up), Vector3.up);
-        // 雙手的隨機傾斜：整組繞兩片中間的點轉，兩片維持平面相貼
+        // 雙手不會完全水平：整組小幅隨機傾斜
         level *= Quaternion.Euler(Random.Range(-reachTiltJitter.x, reachTiltJitter.x), 0f,
                                   Random.Range(-reachTiltJitter.y, reachTiltJitter.y));
         Vector3 center = floorTarget + Vector3.up * dropHeight;
-        Pose h1 = GetHoldPose(0, rb1, rb1.transform.lossyScale);
-        Pose h2 = GetHoldPose(1, rb2, rb2.transform.lossyScale);
-        pose1 = new Pose(center + level * (h1.position - holdOffset), level * h1.rotation);
-        pose2 = new Pose(center + level * (h2.position - holdOffset), level * h2.rotation);
+        pose1 = PairPose(0, rb1, rb1.transform.lossyScale, level, center, 0f);
+        pose2 = PairPose(1, rb2, rb2.transform.lossyScale, level, center, 0f);
     }
 
     // 雙手張開：兩片幾乎同時離手，哪片先離手是隨機的
@@ -362,11 +377,11 @@ public class ThrowCup : MonoBehaviour
         Rigidbody first = rb1First ? rb1 : rb2;
         Rigidbody second = rb1First ? rb2 : rb1;
 
-        Launch(first, cam.forward, cam.up);
+        Launch(first, cam.forward, cam.up, second.worldCenterOfMass);
         float delay = RandomReleaseDelay();
         if (delay > 0f)
             yield return new WaitForSeconds(delay);
-        Launch(second, cam.forward, cam.up);
+        Launch(second, cam.forward, cam.up, first.worldCenterOfMass);
     }
 
     // 拿在手上：kinematic、跟著相機，不開插值與 CCD（kinematic 不支援 CCD，插值會讓筊落後相機）
@@ -396,7 +411,8 @@ public class ThrowCup : MonoBehaviour
 
     public float RandomReleaseDelay() => Random.Range(releaseDelayRange.x, releaseDelayRange.y);
 
-    public void Launch(Rigidbody rb, Vector3 camForward, Vector3 camUp)
+    /// <param name="partnerPosition">另一片的位置：雙手張開時兩片往彼此反方向分開</param>
+    public void Launch(Rigidbody rb, Vector3 camForward, Vector3 camUp, Vector3 partnerPosition)
     {
         SetHeld(rb, false);
 
@@ -407,13 +423,14 @@ public class ThrowCup : MonoBehaviour
         forward.Normalize();
         Vector3 right = Vector3.Cross(Vector3.up, forward);
 
-        // 鬆手不是摔：只有順勢往前、微微上抬，加上雙手張開時兩片往各自凸面方向分開
-        Vector3 convexDir = -rb.transform.TransformDirection(flatFaceLocalNormal).normalized;
+        // 鬆手不是摔：只有順勢往前、微微上抬，加上雙手張開時兩片往左右分開
+        Vector3 apart = Vector3.ProjectOnPlane(rb.worldCenterOfMass - partnerPosition, Vector3.up);
+        apart = apart.sqrMagnitude > 1e-6f ? apart.normalized : right;
         Vector3 velocity =
             forward * Random.Range(dropForwardSpeed.x, dropForwardSpeed.y) +
             Vector3.up * Random.Range(dropUpSpeed.x, dropUpSpeed.y) +
             right * Random.Range(-dropSideJitter, dropSideJitter) +
-            convexDir * Random.Range(separationSpeed.x, separationSpeed.y);
+            apart * Random.Range(separationSpeed.x, separationSpeed.y);
         rb.linearVelocity = velocity;
 
         // 離手時的自然翻滾：主要繞筊杯本地 X（短軸）與 Z（長軸），這兩軸才會讓筊翻面；

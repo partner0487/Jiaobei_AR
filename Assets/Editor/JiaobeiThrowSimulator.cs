@@ -91,10 +91,10 @@ public static class JiaobeiThrowSimulator
                 bool aFirst = Random.value < 0.5f; // 與 ThrowCup.ReleaseCups 相同
                 Rigidbody first = aFirst ? a : b, second = aFirst ? b : a;
 
-                cfg.Launch(first, camFwd, camUp);
+                cfg.Launch(first, camFwd, camUp, second.worldCenterOfMass);
                 int delaySteps = Mathf.RoundToInt(cfg.RandomReleaseDelay() / dt);
                 for (int s = 0; s < delaySteps; s++) physics.Simulate(dt);
-                cfg.Launch(second, camFwd, camUp);
+                cfg.Launch(second, camFwd, camUp, first.worldCenterOfMass);
 
                 float killY = height - cfg.fallDistance;
                 float still = 0f;

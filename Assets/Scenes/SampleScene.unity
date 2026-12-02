@@ -632,31 +632,31 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 006b7456fa653e742bcd01c3dc9bf233, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 0.04994683
+      value: 0.005000001
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 006b7456fa653e742bcd01c3dc9bf233, type: 3}
       propertyPath: m_LocalPosition.y
-      value: -0.040018022
+      value: -0.017611183
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 006b7456fa653e742bcd01c3dc9bf233, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 0.342
+      value: 0.44824666
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 006b7456fa653e742bcd01c3dc9bf233, type: 3}
       propertyPath: m_LocalRotation.w
-      value: 0.5
+      value: 0.38268346
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 006b7456fa653e742bcd01c3dc9bf233, type: 3}
       propertyPath: m_LocalRotation.x
-      value: 0.5
+      value: 0.9238795
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 006b7456fa653e742bcd01c3dc9bf233, type: 3}
       propertyPath: m_LocalRotation.y
-      value: -0.5
+      value: -0
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 006b7456fa653e742bcd01c3dc9bf233, type: 3}
       propertyPath: m_LocalRotation.z
-      value: -0.5
+      value: -0
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 006b7456fa653e742bcd01c3dc9bf233, type: 3}
       propertyPath: m_LocalEulerAnglesHint.x
@@ -964,13 +964,15 @@ MonoBehaviour:
   rb2: {fileID: 111282767}
   cam: {fileID: 1164223891}
   useHoldPose: 1
-  holdOffset: {x: 0, y: -0.07, z: 0.34}
-  holdGap: 0.004
+  holdOffset: {x: 0, y: -0.06, z: 0.42}
+  holdGap: 0.01
+  holdFaceTilt: 45
+  flatUpCupIndex: 1
   reachOverTarget: 1
-  dropHeight: 0.6
-  reachDuration: 0.4
-  reachTiltJitter: {x: 45, y: 30}
-  dropDistanceRange: {x: 0.4, y: 2.5}
+  dropHeight: 0.8
+  reachDuration: 0.5
+  reachTiltJitter: {x: 8, y: 8}
+  dropDistanceRange: {x: 0.35, y: 0.65}
   fallbackFloorDepth: 1.2
   dropForwardSpeed: {x: 0.1, y: 0.3}
   dropUpSpeed: {x: 0, y: 0.1}
@@ -1141,31 +1143,31 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 006b7456fa653e742bcd01c3dc9bf233, type: 3}
       propertyPath: m_LocalPosition.x
-      value: -0.04994683
+      value: -0.005000001
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 006b7456fa653e742bcd01c3dc9bf233, type: 3}
       propertyPath: m_LocalPosition.y
-      value: -0.040018022
+      value: -0.031753328
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 006b7456fa653e742bcd01c3dc9bf233, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 0.338
+      value: 0.4623888
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 006b7456fa653e742bcd01c3dc9bf233, type: 3}
       propertyPath: m_LocalRotation.w
-      value: -0.5
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 006b7456fa653e742bcd01c3dc9bf233, type: 3}
       propertyPath: m_LocalRotation.x
-      value: 0.5
+      value: -0
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 006b7456fa653e742bcd01c3dc9bf233, type: 3}
       propertyPath: m_LocalRotation.y
-      value: -0.5
+      value: 0.9238795
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 006b7456fa653e742bcd01c3dc9bf233, type: 3}
       propertyPath: m_LocalRotation.z
-      value: 0.5
+      value: -0.38268346
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 006b7456fa653e742bcd01c3dc9bf233, type: 3}
       propertyPath: m_LocalEulerAnglesHint.x
