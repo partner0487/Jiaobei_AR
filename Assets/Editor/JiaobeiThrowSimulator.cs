@@ -14,7 +14,7 @@ public static class JiaobeiThrowSimulator
     [MenuItem("Jiaobei/Simulate Throws (500)")]
     static void Menu() => Debug.Log(Run(500));
 
-    public static string Run(int trials = 500, int seed = 12345)
+    public static string Run(int trials = 500, int seed = 12345, float pitchMin = 35f, float pitchMax = 65f)
     {
         var cfg = Object.FindAnyObjectByType<ThrowCup>();
         if (cfg == null) return "找不到場景中的 ThrowCup";
@@ -40,13 +40,25 @@ public static class JiaobeiThrowSimulator
             Transform cam = cfg.cam;
             Rigidbody a = CloneCup(cfg.rb1, sim, cfg);
             Rigidbody b = CloneCup(cfg.rb2, sim, cfg);
-            // 筊相對於相機的初始位置（從場景讀）
-            Vector3 aPos = cam.InverseTransformPoint(cfg.rb1.position);
-            Quaternion aRot = Quaternion.Inverse(cam.rotation) * cfg.rb1.rotation;
-            Vector3 bPos = cam.InverseTransformPoint(cfg.rb2.position);
-            Quaternion bRot = Quaternion.Inverse(cam.rotation) * cfg.rb2.rotation;
+            // 筊相對於相機的初始位置：雙手捧筊姿勢，或沿用場景裡擺好的位置
+            Vector3 aPos, bPos;
+            Quaternion aRot, bRot;
+            if (cfg.useHoldPose)
+            {
+                Pose pa = cfg.GetHoldPose(0, cfg.rb1, a.transform.localScale);
+                Pose pb = cfg.GetHoldPose(1, cfg.rb2, b.transform.localScale);
+                aPos = pa.position; aRot = pa.rotation;
+                bPos = pb.position; bRot = pb.rotation;
+            }
+            else
+            {
+                aPos = cam.InverseTransformPoint(cfg.rb1.position);
+                aRot = Quaternion.Inverse(cam.rotation) * cfg.rb1.rotation;
+                bPos = cam.InverseTransformPoint(cfg.rb2.position);
+                bRot = Quaternion.Inverse(cam.rotation) * cfg.rb2.rotation;
+            }
 
-            int sheng = 0, xiao = 0, yin = 0, standing = 0, fell = 0, timeouts = 0;
+            int sheng = 0, xiao = 0, yin = 0, standing = 0, fell = 0, timeouts = 0, bothVisible = 0;
             float settleSum = 0f, distSum = 0f;
             int maxSteps = Mathf.CeilToInt(cfg.maxWaitTime / dt);
             var dotHist = new int[10];   // 平面法向量 · up，從 -1 到 1 分 10 格
@@ -56,17 +68,28 @@ public static class JiaobeiThrowSimulator
             {
                 // 隨機的持機姿勢：高度 1.1~1.5 m，往下 15~50 度
                 float height = Random.Range(1.1f, 1.5f);
-                Quaternion camRot = Quaternion.Euler(Random.Range(15f, 50f), Random.Range(0f, 360f), 0f);
+                Quaternion camRot = Quaternion.Euler(Random.Range(pitchMin, pitchMax), Random.Range(0f, 360f), 0f);
                 Vector3 camPos = new Vector3(0f, height, 0f);
                 Vector3 camFwd = camRot * Vector3.forward;
                 Vector3 camUp = camRot * Vector3.up;
 
-                Place(a, camPos + camRot * aPos, camRot * aRot);
-                Place(b, camPos + camRot * bPos, camRot * bRot);
+                if (cfg.reachOverTarget)
+                {
+                    // 與 ThrowCup.ThrowSequence 相同：伸到相機對準的地面點上方再鬆手（地面在 y = 0）
+                    Vector3 target = cfg.DropTargetOnFloor(camPos, camFwd, 0f);
+                    cfg.GetDropPoses(target, camFwd, out Pose pa, out Pose pb);
+                    Place(a, pa.position, pa.rotation);
+                    Place(b, pb.position, pb.rotation);
+                }
+                else
+                {
+                    Place(a, camPos + camRot * aPos, camRot * aRot);
+                    Place(b, camPos + camRot * bPos, camRot * bRot);
+                }
                 physics.Simulate(0f);
 
-                bool aFront = Vector3.Dot(a.position - camPos, camFwd) >= Vector3.Dot(b.position - camPos, camFwd);
-                Rigidbody first = aFront ? a : b, second = aFront ? b : a;
+                bool aFirst = Random.value < 0.5f; // 與 ThrowCup.ReleaseCups 相同
+                Rigidbody first = aFirst ? a : b, second = aFirst ? b : a;
 
                 cfg.Launch(first, camFwd, camUp);
                 int delaySteps = Mathf.RoundToInt(cfg.RandomReleaseDelay() / dt);
@@ -89,6 +112,7 @@ public static class JiaobeiThrowSimulator
                 if (step >= maxSteps) timeouts++;
                 settleSum += step * dt;
                 distSum += 0.5f * (Flat(a.position) + Flat(b.position));
+                if (InView(camPos, camRot, a.position) && InView(camPos, camRot, b.position)) bothVisible++;
 
                 foreach (var rb in new[] { a, b })
                 {
@@ -115,6 +139,7 @@ public static class JiaobeiThrowSimulator
             sb.AppendLine($"  逾時未靜止 {timeouts}");
             if (landed > 0)
                 sb.AppendLine($"  平均靜止時間 {settleSum / landed:F2} s，平均落點距離 {distSum / landed:F2} m");
+            sb.AppendLine($"  落地後兩筊都在畫面內 {Pct(bothVisible, trials)}（手機朝下 {pitchMin:F0}~{pitchMax:F0} 度，直式 60 度視角，扣掉上下 UI）");
             sb.Append("  平面法向量·up 分佈 [-1→1]：");
             sb.AppendLine(string.Join(" ", dotHist));
             sb.AppendLine($"  靜止時朝上的本地軸 +X {upAxisHist[0]} -X {upAxisHist[1]} +Y {upAxisHist[2]} -Y {upAxisHist[3]} +Z {upAxisHist[4]} -Z {upAxisHist[5]}");
@@ -205,6 +230,19 @@ public static class JiaobeiThrowSimulator
         if (abs.x >= abs.y && abs.x >= abs.z) return localUp.x > 0 ? 0 : 1;
         if (abs.y >= abs.z) return localUp.y > 0 ? 2 : 3;
         return localUp.z > 0 ? 4 : 5;
+    }
+
+    /// <summary>直式手機相機（垂直 60 度、9:16）能不能看到這個點，扣掉上方結果卡與下方按鈕。</summary>
+    static bool InView(Vector3 camPos, Quaternion camRot, Vector3 p)
+    {
+        Vector3 local = Quaternion.Inverse(camRot) * (p - camPos);
+        if (local.z <= 0.05f) return false;
+        float tanV = Mathf.Tan(30f * Mathf.Deg2Rad);
+        float tanH = tanV * 9f / 16f;
+        float vx = local.x / local.z / tanH;   // -1..1
+        float vy = local.y / local.z / tanV;   // -1..1（下到上）
+        // 上方 25% 有結果卡、下方 12% 有按鈕
+        return Mathf.Abs(vx) < 0.95f && vy > -0.76f && vy < 0.5f;
     }
 
     static float Flat(Vector3 p) => new Vector2(p.x, p.z).magnitude;

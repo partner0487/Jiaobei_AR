@@ -76,7 +76,7 @@ public class JiaobeiUI : MonoBehaviour
                 break;
             case ThrowState.Ready:
                 SetCard(false);
-                ShowStatus(shengStreak > 0 ? StreakLine() : "心中默念問題，按下擲筊");
+                ShowStatus(shengStreak > 0 ? StreakLine() : "鏡頭對準地面，心中默念問題後擲筊");
                 break;
             case ThrowState.Flying:
                 SetCard(false);

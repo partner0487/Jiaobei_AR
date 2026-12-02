@@ -632,31 +632,31 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 006b7456fa653e742bcd01c3dc9bf233, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 0.001
+      value: 0.04994683
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 006b7456fa653e742bcd01c3dc9bf233, type: 3}
       propertyPath: m_LocalPosition.y
-      value: -0.05
+      value: -0.040018022
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 006b7456fa653e742bcd01c3dc9bf233, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 0.15
+      value: 0.342
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 006b7456fa653e742bcd01c3dc9bf233, type: 3}
       propertyPath: m_LocalRotation.w
-      value: 1
+      value: 0.5
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 006b7456fa653e742bcd01c3dc9bf233, type: 3}
       propertyPath: m_LocalRotation.x
-      value: -0
+      value: 0.5
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 006b7456fa653e742bcd01c3dc9bf233, type: 3}
       propertyPath: m_LocalRotation.y
-      value: -0
+      value: -0.5
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 006b7456fa653e742bcd01c3dc9bf233, type: 3}
       propertyPath: m_LocalRotation.z
-      value: -0
+      value: -0.5
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 006b7456fa653e742bcd01c3dc9bf233, type: 3}
       propertyPath: m_LocalEulerAnglesHint.x
@@ -963,12 +963,22 @@ MonoBehaviour:
   rb1: {fileID: 1695202690}
   rb2: {fileID: 111282767}
   cam: {fileID: 1164223891}
-  forwardSpeedRange: {x: 0.8, y: 1.4}
-  upSpeedRange: {x: 0.6, y: 1.2}
-  sideSpeedJitter: 0.25
-  flipSpinRange: {x: 10, y: 22}
-  yawSpinJitter: 4
-  releaseDelayRange: {x: 0, y: 0.06}
+  useHoldPose: 1
+  holdOffset: {x: 0, y: -0.07, z: 0.34}
+  holdGap: 0.004
+  reachOverTarget: 1
+  dropHeight: 0.6
+  reachDuration: 0.4
+  reachTiltJitter: {x: 45, y: 30}
+  dropDistanceRange: {x: 0.4, y: 2.5}
+  fallbackFloorDepth: 1.2
+  dropForwardSpeed: {x: 0.1, y: 0.3}
+  dropUpSpeed: {x: 0, y: 0.1}
+  separationSpeed: {x: 0.05, y: 0.2}
+  dropSideJitter: 0.08
+  tumbleSpinRange: {x: 4, y: 12}
+  yawSpinJitter: 1.5
+  releaseDelayRange: {x: 0, y: 0.03}
   maxAngularVelocity: 50
   extraCenterOfMassOffset: {x: 0, y: 0, z: 0}
   cupMass: 0.05
@@ -1131,31 +1141,31 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 006b7456fa653e742bcd01c3dc9bf233, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 0.001
+      value: -0.04994683
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 006b7456fa653e742bcd01c3dc9bf233, type: 3}
       propertyPath: m_LocalPosition.y
-      value: -0.05
+      value: -0.040018022
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 006b7456fa653e742bcd01c3dc9bf233, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 0.25
+      value: 0.338
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 006b7456fa653e742bcd01c3dc9bf233, type: 3}
       propertyPath: m_LocalRotation.w
-      value: 0
+      value: -0.5
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 006b7456fa653e742bcd01c3dc9bf233, type: 3}
       propertyPath: m_LocalRotation.x
-      value: -0
+      value: 0.5
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 006b7456fa653e742bcd01c3dc9bf233, type: 3}
       propertyPath: m_LocalRotation.y
-      value: 1
+      value: -0.5
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 006b7456fa653e742bcd01c3dc9bf233, type: 3}
       propertyPath: m_LocalRotation.z
-      value: -0
+      value: 0.5
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 006b7456fa653e742bcd01c3dc9bf233, type: 3}
       propertyPath: m_LocalEulerAnglesHint.x
@@ -1565,7 +1575,7 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4294967295
+    rgba: 4283220725
   m_fontColor: {r: 0.96, g: 0.76, b: 0.3, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
@@ -1578,7 +1588,7 @@ MonoBehaviour:
   m_spriteAsset: {fileID: 0}
   m_tintAllSprites: 0
   m_StyleSheet: {fileID: 0}
-  m_TextStyleHashCode: 0
+  m_TextStyleHashCode: -1183493901
   m_overrideHtmlColors: 0
   m_faceColor:
     serializedVersion: 2
@@ -2055,7 +2065,7 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4294967295
+    rgba: 4292933119
   m_fontColor: {r: 1, g: 0.96, b: 0.88, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
@@ -2068,7 +2078,7 @@ MonoBehaviour:
   m_spriteAsset: {fileID: 0}
   m_tintAllSprites: 0
   m_StyleSheet: {fileID: 0}
-  m_TextStyleHashCode: 0
+  m_TextStyleHashCode: -1183493901
   m_overrideHtmlColors: 0
   m_faceColor:
     serializedVersion: 2
@@ -2444,7 +2454,7 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4294967295
+    rgba: 4283220725
   m_fontColor: {r: 0.96, g: 0.76, b: 0.3, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
@@ -2457,7 +2467,7 @@ MonoBehaviour:
   m_spriteAsset: {fileID: 0}
   m_tintAllSprites: 0
   m_StyleSheet: {fileID: 0}
-  m_TextStyleHashCode: 0
+  m_TextStyleHashCode: -1183493901
   m_overrideHtmlColors: 0
   m_faceColor:
     serializedVersion: 2
@@ -2581,7 +2591,7 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4294967295
+    rgba: 4292933119
   m_fontColor: {r: 1, g: 0.96, b: 0.88, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
@@ -2594,7 +2604,7 @@ MonoBehaviour:
   m_spriteAsset: {fileID: 0}
   m_tintAllSprites: 0
   m_StyleSheet: {fileID: 0}
-  m_TextStyleHashCode: 0
+  m_TextStyleHashCode: -1183493901
   m_overrideHtmlColors: 0
   m_faceColor:
     serializedVersion: 2
