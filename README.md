@@ -84,7 +84,7 @@
 | Universal Render Pipeline | 17.3.0 |
 | XR Interaction Toolkit | 3.3.2 |
 | Android | 最低 API 30（Android 11），ARM64，需支援 ARCore |
-| iOS | 需支援 ARKit 的裝置 |
+| iOS | iOS 15 以上，需支援 ARKit 的裝置 |
 
 ## 建置到手機
 
