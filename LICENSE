@@ -1,0 +1,47 @@
+Copyright (c) 2026 partner0487. All rights reserved.
+
+This repository and its contents, including the source code, scenes,
+generated meshes, materials, textures, UI graphics, app icon and
+documentation, are proprietary and owned by the copyright holder, except
+for the third-party materials listed below.
+
+You may view the source code on GitHub, and GitHub users may fork it to
+the extent required by the GitHub Terms of Service. No other permission is
+granted. Without prior written permission from the copyright holder you
+may not copy, modify, merge, publish, distribute, sublicense or sell this
+software or any part of it, and you may not build, publish or distribute
+applications derived from it, including on Google Play, the App Store or
+any other app store.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED. IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM,
+DAMAGES OR OTHER LIABILITY ARISING FROM THE USE OF THE SOFTWARE.
+
+For permission requests, contact the copyright holder through
+https://github.com/partner0487.
+
+--------------------------------------------------------------------------
+Third-party materials (remain under their own licenses)
+--------------------------------------------------------------------------
+
+- Unity packages, the Unity AR Mobile template assets
+  (Assets/MobileARTemplateAssets) and the XR Interaction Toolkit samples
+  (Assets/Samples): Unity Companion License / Unity Terms of Service.
+- Source Han Sans TC (Assets/SourceHanSansTC-Regular.otf):
+  SIL Open Font License 1.1.
+- Inter font (Assets/MobileARTemplateAssets/UI/Fonts):
+  SIL Open Font License 1.1, see the OFL.txt next to it.
+- V-HACD for Unity (com.rorygames.vhacd, used to generate the colliders in
+  Assets/ComplexColliders): its own license, see its repository.
+
+--------------------------------------------------------------------------
+中文摘要
+--------------------------------------------------------------------------
+
+版權所有 (c) 2026 partner0487，保留所有權利。
+
+本專案（程式碼、場景、模型網格、材質、貼圖、UI 圖像、App 圖示與文件，
+上列第三方素材除外）屬版權所有人所有。你可以在 GitHub 上閱讀原始碼，
+但未經版權所有人書面同意，不得複製、修改、散布、再授權或販售本專案或其
+任何部分，也不得以本專案為基礎製作或上架任何應用程式（包括 Google Play、
+App Store 等應用程式商店）。第三方素材依其各自的授權條款使用。

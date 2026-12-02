@@ -161,3 +161,9 @@ docs/images/                       # README 截圖
 - [Unity AR Mobile 範本](https://unity.com/)：XR Origin、AR 平面視覺化與部分 UI 素材
 - [思源黑體 Source Han Sans TC](https://github.com/adobe-fonts/source-han-sans)：中文字型（SIL Open Font License）
 - [V-HACD for Unity](https://github.com/rorygames/VHACD)：產生筊杯凸包碰撞體
+
+## 授權
+
+版權所有 © 2026 partner0487，**保留所有權利**。
+
+原始碼公開供閱讀。未經書面同意，不得複製、修改、散布本專案，也不得以本專案為基礎製作或上架應用程式（包括 Google Play、App Store）。第三方素材（Unity 範本與套件、思源黑體、Inter 字型、V-HACD）依其各自的授權使用。完整條款請見 [LICENSE](LICENSE)。
