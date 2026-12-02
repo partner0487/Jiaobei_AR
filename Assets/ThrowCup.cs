@@ -53,6 +53,12 @@ public class ThrowCup : MonoBehaviour
     [Tooltip("偵測不到地面時，假設地面在相機下方多少公尺")]
     public float fallbackFloorDepth = 1.2f;
 
+    [Header("Floor（接住筊杯的隱形地板）")]
+    [Tooltip("AR 剛偵測到的平面常常只有一小塊，筊落在範圍外會直接穿下去。擲筊時在地面高度放一塊看不見的大地板接住。")]
+    public bool useFloorCatcher = true;
+    [Tooltip("隱形地板邊長（公尺）")]
+    public float floorCatcherSize = 20f;
+
     [Header("Release（自然鬆手，速度單位 m/s、rad/s，與質量無關）")]
     [Tooltip("鬆手時順勢往前的速度")]
     public Vector2 dropForwardSpeed = new Vector2(0.1f, 0.3f);
@@ -289,7 +295,8 @@ public class ThrowCup : MonoBehaviour
         if (reachOverTarget)
         {
             // 雙手捧筊往鏡頭正前方伸出去
-            Vector3 release = FindReleasePoint();
+            Vector3 release = FindReleasePoint(out float floorY);
+            PlaceFloorCatcher(release, floorY);
             GetDropPoses(release, cam.forward, out Pose to1, out Pose to2);
             Pose from1 = new Pose(rb1.position, rb1.rotation);
             Pose from2 = new Pose(rb2.position, rb2.rotation);
@@ -304,6 +311,10 @@ public class ThrowCup : MonoBehaviour
             MoveHeld(rb2, from2, to2, 1f);
             yield return new WaitForFixedUpdate();
         }
+        else
+        {
+            PlaceFloorCatcher(cam.position, FindFloorY(cam.position));
+        }
 
         yield return ReleaseCups();
         yield return WaitForResult(throwHeight);
@@ -316,19 +327,61 @@ public class ThrowCup : MonoBehaviour
     }
 
     /// <summary>鬆手點：鏡頭正前方 reachDistance 處；地面高度先往下打 AR 平面，打不到用假設值。</summary>
-    public Vector3 FindReleasePoint()
+    public Vector3 FindReleasePoint() => FindReleasePoint(out _);
+
+    public Vector3 FindReleasePoint(out float floorY)
     {
         Vector3 ahead = cam.position + cam.forward * reachDistance;
-        float floorY = cam.position.y - fallbackFloorDepth;
-        float best = float.MaxValue;
-        var down = new Ray(new Vector3(ahead.x, cam.position.y, ahead.z), Vector3.down);
+        floorY = FindFloorY(ahead);
+        return ReleasePoint(cam.position, cam.forward, floorY);
+    }
+
+    /// <summary>
+    /// 某個位置下方的地面高度：先往下打 AR 平面；正下方沒有平面時，
+    /// 用目前偵測到最大的水平面（通常是地板）；都沒有就假設在相機下方 fallbackFloorDepth。
+    /// </summary>
+    public float FindFloorY(Vector3 at)
+    {
+        float best = float.MaxValue, y = float.NaN;
+        var down = new Ray(new Vector3(at.x, cam.position.y, at.z), Vector3.down);
         foreach (var hit in Physics.RaycastAll(down, 4f, ~0, QueryTriggerInteraction.Ignore))
         {
             if (hit.rigidbody == rb1 || hit.rigidbody == rb2) continue;
+            if (floorCatcher != null && hit.collider == floorCatcher) continue;
             if (hit.normal.y < 0.7f) continue; // 只要水平面
-            if (hit.distance < best) { best = hit.distance; floorY = hit.point.y; }
+            if (hit.distance < best) { best = hit.distance; y = hit.point.y; }
         }
-        return ReleasePoint(cam.position, cam.forward, floorY);
+        if (!float.IsNaN(y)) return y;
+
+        if (planeManager != null)
+        {
+            float bestArea = 0f;
+            foreach (var plane in planeManager.trackables)
+            {
+                if (plane.alignment != PlaneAlignment.HorizontalUp || plane.trackingState != TrackingState.Tracking) continue;
+                if (plane.center.y > cam.position.y) continue;
+                float area = plane.size.x * plane.size.y;
+                if (area > bestArea) { bestArea = area; y = plane.center.y; }
+            }
+            if (!float.IsNaN(y)) return y;
+        }
+        return cam.position.y - fallbackFloorDepth;
+    }
+
+    BoxCollider floorCatcher;
+
+    void PlaceFloorCatcher(Vector3 at, float floorY)
+    {
+        if (!useFloorCatcher) return;
+        if (floorCatcher == null)
+        {
+            var go = new GameObject("FloorCatcher");
+            floorCatcher = go.AddComponent<BoxCollider>();
+        }
+        floorCatcher.size = new Vector3(floorCatcherSize, 1f, floorCatcherSize);
+        floorCatcher.center = new Vector3(0f, -0.5f, 0f); // 上表面就在 floorY
+        floorCatcher.transform.SetPositionAndRotation(new Vector3(at.x, floorY, at.z), Quaternion.identity);
+        floorCatcher.gameObject.SetActive(true);
     }
 
     /// <summary>鏡頭正前方 reachDistance 的點，高度限制在地面（floorY）上方 releaseHeightRange 內。</summary>
@@ -497,6 +550,7 @@ public class ThrowCup : MonoBehaviour
         StopAllCoroutines();
         isThrown = false;
         LastResult = JiaobeiResult.None;
+        if (floorCatcher != null) floorCatcher.gameObject.SetActive(false);
 
         // 重新掛回 Camera，並還原相對位置（worldPositionStays = false）
         transform.SetParent(cam, false);

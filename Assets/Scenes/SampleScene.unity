@@ -450,6 +450,10 @@ PrefabInstance:
       propertyPath: m_PlanePrefab
       value: 
       objectReference: {fileID: 1585201990951412, guid: 886609fc1566e4c27b399f1095d6de18, type: 3}
+    - target: {fileID: 2512387470528047737, guid: 48cb3fb68c91eb94999fd99957eb0cae, type: 3}
+      propertyPath: m_DetectionMode
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 2512387470528047738, guid: 48cb3fb68c91eb94999fd99957eb0cae, type: 3}
       propertyPath: m_RootOrder
       value: 4
@@ -1344,6 +1348,8 @@ MonoBehaviour:
   reachDuration: 0.5
   reachTiltJitter: {x: 8, y: 8}
   fallbackFloorDepth: 1.2
+  useFloorCatcher: 1
+  floorCatcherSize: 20
   dropForwardSpeed: {x: 0.1, y: 0.3}
   dropUpSpeed: {x: 0, y: 0.1}
   separationSpeed: {x: 0.05, y: 0.2}

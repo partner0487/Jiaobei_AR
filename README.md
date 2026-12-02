@@ -1,8 +1,10 @@
 <p align="center">
-  <img src="Assets/Jiaobei/Icon/AppIcon.png" width="160" alt="擲筊 AR icon">
+  <img src="Assets/Jiaobei/Icon/AppIcon.png" width="160" alt="AR擲筊 icon">
 </p>
 
-<h1 align="center">擲筊 AR（Jiaobei AR）</h1>
+<h1 align="center">AR擲筊</h1>
+
+<p align="center"><sub>專案名稱：Jiaobei_AR</sub></p>
 
 <p align="center">
   用手機鏡頭在真實的地面上擲筊。<br>
@@ -31,7 +33,7 @@
 
 ## 怎麼玩
 
-1. 打開 App，**慢慢移動手機掃描地面或桌面**，偵測到水平面後「擲筊」按鈕才會亮起。
+1. 打開 App，**鏡頭朝向地面，左右慢慢移動手機**，偵測到水平面後「擲筊」按鈕才會亮起。地面有紋路、光線充足時偵測比較快，純色反光的地板比較慢。
 2. **鏡頭對準地面**，心中默念要請示的問題。
 3. 按下「**擲筊**」：雙手捧著筊往鏡頭正前方伸出去、放平，然後自然鬆手。
 4. 筊杯落地、彈跳、停下後，畫面上方顯示結果，按「**再擲一次**」把筊收回手上。
@@ -45,7 +47,9 @@
 
 ## 特色
 
-- **AR 落地**：筊杯和 AR Foundation 偵測到的真實平面碰撞，不是落在固定高度的假地板上。
+- **AR 落地**：
+  - 只偵測水平面，比較快找到地面。
+  - 擲筊時會在偵測到的地面高度放一塊看不見的大地板接住筊杯。ARCore 剛找到的平面常常只有一小塊，有了這塊地板，筊落在範圍外也不會掉下去。
 - **貼近真實的動作**：
   - 雙手捧筊：兩片平放、凹側相對、一正一反。
   - 按下擲筊後往鏡頭正前方伸手、放平、鬆手，鬆手點一定在畫面中央。
@@ -93,7 +97,7 @@
 3. **File → Build Profiles**，切換平台到 **Android** 或 **iOS**。
 4. **Project Settings → XR Plug-in Management**，確認 Android 勾選 **ARCore**、iOS 勾選 **ARKit**。
 5. **Build And Run**。
-   - App 名稱：`Jiaobei_AR`
+   - App 名稱：`AR擲筊`
    - Bundle ID：`com.partner0487.jiaobeiar`
 
 在 Editor 裡也可以直接按 Play，透過 **XR Simulation** 測試。

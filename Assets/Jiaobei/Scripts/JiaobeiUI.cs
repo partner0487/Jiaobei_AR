@@ -70,7 +70,7 @@ public class JiaobeiUI : MonoBehaviour
         {
             case ThrowState.Scanning:
                 SetCard(false);
-                ShowStatus("慢慢移動手機，掃描地面或桌面");
+                ShowStatus("鏡頭朝向地面，左右慢慢移動手機");
                 break;
             case ThrowState.Ready:
                 SetCard(false);
