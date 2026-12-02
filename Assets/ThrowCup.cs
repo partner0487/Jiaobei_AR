@@ -109,9 +109,9 @@ public class ThrowCup : MonoBehaviour
 
     void Start()
     {
-        SetupGlobalPhysics();
-        SetupBody(rb1);
-        SetupBody(rb2);
+        ApplyGlobalPhysics();
+        ConfigureBody(rb1);
+        ConfigureBody(rb2);
         HideMessage();
     }
 
@@ -129,14 +129,14 @@ public class ThrowCup : MonoBehaviour
             HideMessage();
     }
 
-    void SetupGlobalPhysics()
+    public void ApplyGlobalPhysics()
     {
         Physics.bounceThreshold = bounceThreshold;
         if (physicsRate > 0)
             Time.fixedDeltaTime = 1f / physicsRate;
     }
 
-    void SetupBody(Rigidbody rb)
+    public void ConfigureBody(Rigidbody rb)
     {
         rb.mass = cupMass;
         rb.linearDamping = linearDamping;
@@ -146,9 +146,19 @@ public class ThrowCup : MonoBehaviour
         rb.solverIterations = 12;
         rb.solverVelocityIterations = 8;
 
+        // Kinematic 剛體不會計算質心與慣性（會停在 (0,0,0) 與 (1,1,1)），
+        // 所以先暫時切成動態算出來，再明確寫回，之後切回 kinematic 也會保留。
+        bool wasKinematic = rb.isKinematic;
+        rb.isKinematic = false;
         rb.ResetCenterOfMass();
         rb.ResetInertiaTensor();
-        rb.centerOfMass += extraCenterOfMassOffset;
+        Vector3 com = rb.centerOfMass + extraCenterOfMassOffset;
+        Vector3 inertia = rb.inertiaTensor;
+        Quaternion inertiaRot = rb.inertiaTensorRotation;
+        rb.centerOfMass = com;
+        rb.inertiaTensor = inertia;
+        rb.inertiaTensorRotation = inertiaRot;
+        rb.isKinematic = wasKinematic;
 
         // 執行時建立材質，避免在 Play 模式改到專案裡的 WoodMaterial 資產
         if (cupMaterial == null)
@@ -206,16 +216,16 @@ public class ThrowCup : MonoBehaviour
         Rigidbody first = rb1InFront ? rb1 : rb2;
         Rigidbody second = rb1InFront ? rb2 : rb1;
 
-        Launch(first);
-        float delay = Random.Range(releaseDelayRange.x, releaseDelayRange.y);
+        Launch(first, cam.forward, cam.up);
+        float delay = RandomReleaseDelay();
         if (delay > 0f)
             yield return new WaitForSeconds(delay);
-        Launch(second);
+        Launch(second, cam.forward, cam.up);
     }
 
     // 拿在手上：kinematic、跟著相機，不開插值與 CCD（kinematic 不支援 CCD，插值會讓筊落後相機）
     // 丟出去：動態剛體，開插值讓畫面順，開 ContinuousDynamic 避免高速穿透地面或另一個筊
-    static void SetHeld(Rigidbody rb, bool held)
+    public static void SetHeld(Rigidbody rb, bool held)
     {
         if (held)
         {
@@ -238,14 +248,16 @@ public class ThrowCup : MonoBehaviour
         }
     }
 
-    void Launch(Rigidbody rb)
+    public float RandomReleaseDelay() => Random.Range(releaseDelayRange.x, releaseDelayRange.y);
+
+    public void Launch(Rigidbody rb, Vector3 camForward, Vector3 camUp)
     {
         SetHeld(rb, false);
 
         // 相機前方攤平成水平方向，手機朝下時才不會把筊砸進地板
-        Vector3 forward = Vector3.ProjectOnPlane(cam.forward, Vector3.up);
+        Vector3 forward = Vector3.ProjectOnPlane(camForward, Vector3.up);
         if (forward.sqrMagnitude < 1e-4f)
-            forward = Vector3.ProjectOnPlane(cam.up, Vector3.up); // 手機正朝下
+            forward = Vector3.ProjectOnPlane(camUp, Vector3.up); // 手機正朝下
         forward.Normalize();
         Vector3 right = Vector3.Cross(Vector3.up, forward);
 
@@ -303,14 +315,14 @@ public class ThrowCup : MonoBehaviour
             Finish(JiaobeiResult.Yin, "陰筊\n神明不同意");
     }
 
-    static bool IsStill(Rigidbody rb)
+    public static bool IsStill(Rigidbody rb)
     {
         return rb.IsSleeping() ||
                (rb.linearVelocity.sqrMagnitude < 0.0025f && rb.angularVelocity.sqrMagnitude < 0.04f);
     }
 
     // +1 = 平面朝上，-1 = 凸面朝上，0 = 立著
-    int FaceUp(Rigidbody rb)
+    public int FaceUp(Rigidbody rb)
     {
         Vector3 flatNormal = rb.transform.TransformDirection(flatFaceLocalNormal).normalized;
         float d = Vector3.Dot(flatNormal, Vector3.up);
