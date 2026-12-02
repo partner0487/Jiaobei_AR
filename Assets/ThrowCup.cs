@@ -1,7 +1,5 @@
 ﻿using System.Collections;
-using TMPro;
 using UnityEngine;
-using UnityEngine.UI;
 using UnityEngine.XR.ARFoundation;
 using UnityEngine.XR.ARSubsystems;
 
@@ -11,7 +9,16 @@ public enum JiaobeiResult
     Sheng,   // 聖筊：一平一凸
     Xiao,    // 笑筊：兩平面朝上
     Yin,     // 陰筊：兩凸面朝上
-    Invalid  // 立筊 / 掉出去，需重擲
+    Standing,   // 立筊：筊杯立著，需重擲
+    OutOfBounds // 筊杯掉出去了，需重擲
+}
+
+public enum ThrowState
+{
+    Scanning, // 還沒偵測到水平面
+    Ready,    // 筊杯在手上，可以擲
+    Flying,   // 擲出去了，等筊杯停下
+    Result    // 已有結果，等使用者收筊
 }
 
 public class ThrowCup : MonoBehaviour
@@ -19,8 +26,6 @@ public class ThrowCup : MonoBehaviour
     public Rigidbody rb1;
     public Rigidbody rb2;
     public Transform cam;
-
-    public GameObject throwButton;
 
     [Header("Throw（速度單位 m/s、rad/s，與質量無關）")]
     [Tooltip("往相機前方（水平）的出手速度範圍")]
@@ -71,16 +76,14 @@ public class ThrowCup : MonoBehaviour
     public float maxWaitTime = 8f;
     [Tooltip("筊杯低於擲出時相機高度多少公尺，視為掉出去")]
     public float fallDistance = 5f;
-    [Tooltip("留空會在執行時自動建立")]
-    public TMP_Text resultText;
 
     public JiaobeiResult LastResult { get; private set; } = JiaobeiResult.None;
+    public ThrowState State { get; private set; } = ThrowState.Scanning;
     public event System.Action<JiaobeiResult> OnResult;
+    public event System.Action<ThrowState> OnStateChanged;
 
     bool isThrown = false;
     PhysicsMaterial cupMaterial;
-    Button throwButtonComponent;
-    GameObject resultPanel;
 
     // 初始位置（Awake 時從場景讀取，不再寫死）
     Vector3 rootLocalPos;
@@ -98,13 +101,8 @@ public class ThrowCup : MonoBehaviour
         cupScale1 = rb1.transform.localScale;
         cupScale2 = rb2.transform.localScale;
 
-        throwButtonComponent = throwButton.GetComponent<Button>();
         if (planeManager == null)
             planeManager = FindAnyObjectByType<ARPlaneManager>();
-        if (resultText == null)
-            CreateResultText();
-        else
-            resultPanel = resultText.gameObject;
     }
 
     void Start()
@@ -112,22 +110,23 @@ public class ThrowCup : MonoBehaviour
         ApplyGlobalPhysics();
         ConfigureBody(rb1);
         ConfigureBody(rb2);
-        HideMessage();
+        SetState(ThrowState.Scanning);
     }
 
     void Update()
     {
         if (isThrown) return;
-
-        bool ready = !requirePlaneBeforeThrow || HasHorizontalPlane();
-        if (throwButtonComponent != null)
-            throwButtonComponent.interactable = ready;
-
-        if (!ready)
-            ShowMessage("請慢慢移動手機\n掃描地面或桌面");
-        else if (LastResult == JiaobeiResult.None)
-            HideMessage();
+        SetState(IsSurfaceReady() ? ThrowState.Ready : ThrowState.Scanning);
     }
+
+    void SetState(ThrowState state)
+    {
+        if (State == state) return;
+        State = state;
+        OnStateChanged?.Invoke(state);
+    }
+
+    public bool IsSurfaceReady() => !requirePlaneBeforeThrow || HasHorizontalPlane();
 
     public void ApplyGlobalPhysics()
     {
@@ -193,16 +192,14 @@ public class ThrowCup : MonoBehaviour
 
     public void Throw()
     {
-        if (isThrown) return;
+        if (isThrown || !IsSurfaceReady()) return;
 
         isThrown = true;
         LastResult = JiaobeiResult.None;
-        HideMessage();
         transform.SetParent(null, true);
+        SetState(ThrowState.Flying);
 
         StartCoroutine(ReleaseCups());
-
-        throwButton.SetActive(false);
         StartCoroutine(WaitForResult(cam.position.y));
     }
 
@@ -290,7 +287,7 @@ public class ThrowCup : MonoBehaviour
         {
             if (rb1.position.y < killY || rb2.position.y < killY)
             {
-                Finish(JiaobeiResult.Invalid, "筊杯掉出去了\n請按重擲");
+                Finish(JiaobeiResult.OutOfBounds);
                 yield break;
             }
 
@@ -306,13 +303,13 @@ public class ThrowCup : MonoBehaviour
         int f2 = FaceUp(rb2);
 
         if (f1 == 0 || f2 == 0)
-            Finish(JiaobeiResult.Invalid, "立筊！\n請按重擲");
+            Finish(JiaobeiResult.Standing);
         else if (f1 != f2)
-            Finish(JiaobeiResult.Sheng, "聖筊\n神明應允");
+            Finish(JiaobeiResult.Sheng);
         else if (f1 > 0)
-            Finish(JiaobeiResult.Xiao, "笑筊\n神明笑而不答，請再擲");
+            Finish(JiaobeiResult.Xiao);
         else
-            Finish(JiaobeiResult.Yin, "陰筊\n神明不同意");
+            Finish(JiaobeiResult.Yin);
     }
 
     public static bool IsStill(Rigidbody rb)
@@ -331,10 +328,10 @@ public class ThrowCup : MonoBehaviour
         return 0;
     }
 
-    void Finish(JiaobeiResult result, string message)
+    void Finish(JiaobeiResult result)
     {
         LastResult = result;
-        ShowMessage(message);
+        SetState(ThrowState.Result);
         OnResult?.Invoke(result);
     }
 
@@ -343,7 +340,6 @@ public class ThrowCup : MonoBehaviour
         StopAllCoroutines();
         isThrown = false;
         LastResult = JiaobeiResult.None;
-        HideMessage();
 
         // 重新掛回 Camera，並還原相對位置（worldPositionStays = false）
         transform.SetParent(cam, false);
@@ -353,7 +349,7 @@ public class ThrowCup : MonoBehaviour
         ResetBody(rb1, cupPose1, cupScale1);
         ResetBody(rb2, cupPose2, cupScale2);
 
-        throwButton.SetActive(true);
+        SetState(IsSurfaceReady() ? ThrowState.Ready : ThrowState.Scanning);
     }
 
     void ResetBody(Rigidbody rb, Pose pose, Vector3 scale)
@@ -363,58 +359,5 @@ public class ThrowCup : MonoBehaviour
         rb.transform.localPosition = pose.position;
         rb.transform.localRotation = pose.rotation;
         rb.transform.localScale = scale;
-    }
-
-    // ---------- UI ----------
-
-    void ShowMessage(string message)
-    {
-        if (resultText == null) return;
-        resultText.text = message;
-        resultPanel.SetActive(true);
-    }
-
-    void HideMessage()
-    {
-        if (resultPanel != null) resultPanel.SetActive(false);
-    }
-
-    void CreateResultText()
-    {
-        Canvas canvas = throwButton.GetComponentInParent<Canvas>();
-        if (canvas == null) return;
-        canvas = canvas.rootCanvas;
-
-        // 半透明底板，讓文字在相機畫面上看得清楚
-        resultPanel = new GameObject("ResultPanel", typeof(RectTransform), typeof(Image));
-        var panelRect = (RectTransform)resultPanel.transform;
-        panelRect.SetParent(canvas.transform, false);
-        panelRect.anchorMin = new Vector2(0.1f, 1f);
-        panelRect.anchorMax = new Vector2(0.9f, 1f);
-        panelRect.pivot = new Vector2(0.5f, 1f);
-        panelRect.anchoredPosition = new Vector2(0f, -80f);
-        panelRect.sizeDelta = new Vector2(0f, 220f);
-        var bg = resultPanel.GetComponent<Image>();
-        bg.color = new Color(0f, 0f, 0f, 0.55f);
-        bg.raycastTarget = false;
-
-        var textGo = new GameObject("ResultText", typeof(RectTransform));
-        var textRect = (RectTransform)textGo.transform;
-        textRect.SetParent(panelRect, false);
-        textRect.anchorMin = Vector2.zero;
-        textRect.anchorMax = Vector2.one;
-        textRect.offsetMin = new Vector2(16f, 8f);
-        textRect.offsetMax = new Vector2(-16f, -8f);
-
-        var text = textGo.AddComponent<TextMeshProUGUI>();
-        var label = throwButton.GetComponentInChildren<TMP_Text>(true);
-        if (label != null) text.font = label.font; // 沿用按鈕的中文字型
-        text.alignment = TextAlignmentOptions.Center;
-        text.enableAutoSizing = true;
-        text.fontSizeMin = 24f;
-        text.fontSizeMax = 72f;
-        text.color = Color.white;
-        text.raycastTarget = false;
-        resultText = text;
     }
 }
