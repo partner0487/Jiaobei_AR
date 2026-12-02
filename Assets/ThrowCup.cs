@@ -80,7 +80,7 @@ public class ThrowCup : MonoBehaviour
     public float angularDamping = 0.3f;
     public float dynamicFriction = 0.6f;
     public float staticFriction = 0.7f;
-    [Range(0f, 1f)] public float bounciness = 0.45f;
+    [Range(0f, 1f)] public float bounciness = 0.3f;
     [Tooltip("低於這個撞擊速度就不反彈（Unity 預設 2 m/s，太高會讓筊直接黏地）")]
     public float bounceThreshold = 0.3f;
     [Tooltip("小物件需要較小的接觸距離（Unity 預設 0.01 m，筊只有約 2 cm 厚）")]
