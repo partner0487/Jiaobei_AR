@@ -76,9 +76,9 @@ public static class JiaobeiThrowSimulator
 
                 if (cfg.reachOverTarget)
                 {
-                    // 與 ThrowCup.ThrowSequence 相同：伸到相機對準的地面點上方再鬆手（地面在 y = 0）
-                    Vector3 target = cfg.DropTargetOnFloor(camPos, camFwd, 0f);
-                    cfg.GetDropPoses(target, camFwd, out Pose pa, out Pose pb);
+                    // 與 ThrowCup.ThrowSequence 相同：往鏡頭正前方伸出去再鬆手（地面在 y = 0）
+                    Vector3 release = cfg.ReleasePoint(camPos, camFwd, 0f);
+                    cfg.GetDropPoses(release, camFwd, out Pose pa, out Pose pb);
                     Place(a, pa.position, pa.rotation);
                     Place(b, pb.position, pb.rotation);
                 }

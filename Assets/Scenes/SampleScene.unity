@@ -1339,10 +1339,10 @@ MonoBehaviour:
   holdFaceTilt: 45
   flatUpCupIndex: 1
   reachOverTarget: 1
-  dropHeight: 0.8
+  reachDistance: 0.85
+  releaseHeightRange: {x: 0.4, y: 1}
   reachDuration: 0.5
   reachTiltJitter: {x: 8, y: 8}
-  dropDistanceRange: {x: 0.35, y: 0.65}
   fallbackFloorDepth: 1.2
   dropForwardSpeed: {x: 0.1, y: 0.3}
   dropUpSpeed: {x: 0, y: 0.1}
@@ -1358,7 +1358,7 @@ MonoBehaviour:
   angularDamping: 0.3
   dynamicFriction: 0.6
   staticFriction: 0.7
-  bounciness: 0.3
+  bounciness: 0.25
   bounceThreshold: 0.3
   contactOffset: 0.002
   physicsRate: 120

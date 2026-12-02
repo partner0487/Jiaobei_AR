@@ -39,17 +39,17 @@ public class ThrowCup : MonoBehaviour
     [Tooltip("哪一片平面朝上（0 = 左手、1 = 右手），另一片凸面朝上")]
     [Range(0, 1)] public int flatUpCupIndex = 1;
 
-    [Header("Reach（按下擲筊後，雙手捧筊伸到要落筊的地方上方）")]
+    [Header("Reach（按下擲筊後，雙手捧筊往鏡頭正前方伸出去）")]
     [Tooltip("關掉就在手上（相機前方）直接鬆手")]
     public bool reachOverTarget = true;
-    [Tooltip("鬆手時筊杯離地面的高度（公尺）")]
-    public float dropHeight = 0.8f;
+    [Tooltip("沿鏡頭正前方伸出去的距離（公尺），鬆手點會在畫面中央")]
+    public float reachDistance = 0.85f;
+    [Tooltip("鬆手點離地面的高度限制（公尺）：看太平時往下壓、太低時往上抬")]
+    public Vector2 releaseHeightRange = new Vector2(0.4f, 1.0f);
     [Tooltip("伸手的時間（秒）")]
     public float reachDuration = 0.5f;
     [Tooltip("伸手時雙手隨機傾斜的角度（度）：前後俯仰與左右翻轉，兩片一起轉、不會互相卡住")]
     public Vector2 reachTiltJitter = new Vector2(8f, 8f);
-    [Tooltip("落筊點與相機的水平距離限制（公尺）")]
-    public Vector2 dropDistanceRange = new Vector2(0.35f, 0.65f);
     [Tooltip("偵測不到地面時，假設地面在相機下方多少公尺")]
     public float fallbackFloorDepth = 1.2f;
 
@@ -80,7 +80,7 @@ public class ThrowCup : MonoBehaviour
     public float angularDamping = 0.3f;
     public float dynamicFriction = 0.6f;
     public float staticFriction = 0.7f;
-    [Range(0f, 1f)] public float bounciness = 0.3f;
+    [Range(0f, 1f)] public float bounciness = 0.25f;
     [Tooltip("低於這個撞擊速度就不反彈（Unity 預設 2 m/s，太高會讓筊直接黏地）")]
     public float bounceThreshold = 0.3f;
     [Tooltip("小物件需要較小的接觸距離（Unity 預設 0.01 m，筊只有約 2 cm 厚）")]
@@ -288,9 +288,9 @@ public class ThrowCup : MonoBehaviour
 
         if (reachOverTarget)
         {
-            // 雙手捧筊往前伸到落筊點上方
-            Vector3 target = FindDropTarget();
-            GetDropPoses(target, cam.forward, out Pose to1, out Pose to2);
+            // 雙手捧筊往鏡頭正前方伸出去
+            Vector3 release = FindReleasePoint();
+            GetDropPoses(release, cam.forward, out Pose to1, out Pose to2);
             Pose from1 = new Pose(rb1.position, rb1.rotation);
             Pose from2 = new Pose(rb2.position, rb2.rotation);
             for (float t = 0f; t < reachDuration; t += Time.deltaTime)
@@ -315,41 +315,27 @@ public class ThrowCup : MonoBehaviour
                                             Quaternion.Slerp(from.rotation, to.rotation, k));
     }
 
-    /// <summary>相機對準的地面點：先打 AR 平面，打不到就用假設的地面高度。</summary>
-    public Vector3 FindDropTarget()
+    /// <summary>鬆手點：鏡頭正前方 reachDistance 處；地面高度先往下打 AR 平面，打不到用假設值。</summary>
+    public Vector3 FindReleasePoint()
     {
-        var ray = new Ray(cam.position, cam.forward);
+        Vector3 ahead = cam.position + cam.forward * reachDistance;
+        float floorY = cam.position.y - fallbackFloorDepth;
         float best = float.MaxValue;
-        Vector3? hitPoint = null;
-        foreach (var hit in Physics.RaycastAll(ray, 6f, ~0, QueryTriggerInteraction.Ignore))
+        var down = new Ray(new Vector3(ahead.x, cam.position.y, ahead.z), Vector3.down);
+        foreach (var hit in Physics.RaycastAll(down, 4f, ~0, QueryTriggerInteraction.Ignore))
         {
             if (hit.rigidbody == rb1 || hit.rigidbody == rb2) continue;
             if (hit.normal.y < 0.7f) continue; // 只要水平面
-            if (hit.distance < best) { best = hit.distance; hitPoint = hit.point; }
+            if (hit.distance < best) { best = hit.distance; floorY = hit.point.y; }
         }
-        Vector3 floorPoint = hitPoint ?? DropTargetOnFloor(cam.position, cam.forward, cam.position.y - fallbackFloorDepth);
-        return ClampDropTarget(cam.position, floorPoint);
+        return ReleasePoint(cam.position, cam.forward, floorY);
     }
 
-    /// <summary>沿相機視線找與地面（高度 floorY）的交點；看向地平線以上時改用前方固定距離。</summary>
-    public Vector3 DropTargetOnFloor(Vector3 camPos, Vector3 camForward, float floorY)
+    /// <summary>鏡頭正前方 reachDistance 的點，高度限制在地面（floorY）上方 releaseHeightRange 內。</summary>
+    public Vector3 ReleasePoint(Vector3 camPos, Vector3 camForward, float floorY)
     {
-        Vector3 p;
-        if (camForward.y < -0.05f)
-            p = camPos + camForward * ((floorY - camPos.y) / camForward.y);
-        else
-            p = camPos + FlatForward(camForward, Vector3.up) * dropDistanceRange.y;
-        p.y = floorY;
-        return ClampDropTarget(camPos, p);
-    }
-
-    Vector3 ClampDropTarget(Vector3 camPos, Vector3 p)
-    {
-        Vector3 flat = new Vector3(p.x - camPos.x, 0f, p.z - camPos.z);
-        float d = flat.magnitude;
-        float clamped = Mathf.Clamp(d, dropDistanceRange.x, dropDistanceRange.y);
-        if (d > 1e-4f && !Mathf.Approximately(d, clamped))
-            p = new Vector3(camPos.x, p.y, camPos.z) + flat / d * clamped;
+        Vector3 p = camPos + camForward.normalized * reachDistance;
+        p.y = Mathf.Clamp(p.y, floorY + releaseHeightRange.x, floorY + releaseHeightRange.y);
         return p;
     }
 
@@ -360,14 +346,14 @@ public class ThrowCup : MonoBehaviour
         return f.normalized;
     }
 
-    /// <summary>伸手後的姿勢：雙手放平，兩片一樣平放並排（一正一反），停在落筊點上方 dropHeight。</summary>
-    public void GetDropPoses(Vector3 floorTarget, Vector3 camForward, out Pose pose1, out Pose pose2)
+    /// <summary>伸手後的姿勢：雙手放平，兩片一樣平放並排（一正一反），停在鬆手點。</summary>
+    public void GetDropPoses(Vector3 releaseCenter, Vector3 camForward, out Pose pose1, out Pose pose2)
     {
         Quaternion level = Quaternion.LookRotation(FlatForward(camForward, Vector3.up), Vector3.up);
         // 雙手不會完全水平：整組小幅隨機傾斜
         level *= Quaternion.Euler(Random.Range(-reachTiltJitter.x, reachTiltJitter.x), 0f,
                                   Random.Range(-reachTiltJitter.y, reachTiltJitter.y));
-        Vector3 center = floorTarget + Vector3.up * dropHeight;
+        Vector3 center = releaseCenter;
         pose1 = PairPose(0, rb1, rb1.transform.lossyScale, level, center, 0f);
         pose2 = PairPose(1, rb2, rb2.transform.lossyScale, level, center, 0f);
     }
