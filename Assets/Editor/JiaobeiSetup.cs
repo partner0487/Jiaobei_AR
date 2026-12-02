@@ -224,7 +224,7 @@ public static class JiaobeiSetup
 
         // ---- 結果卡 ----
         var card = NewUI("ResultCard", safe);
-        Anchor(card, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -40f), new Vector2(900f, 420f));
+        Anchor(card, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -40f), new Vector2(900f, 340f));
         card.pivot = new Vector2(0.5f, 1f);
         AddImage(card, rounded, Panel, sliced: true);
         var cardGroup = card.gameObject.AddComponent<CanvasGroup>();
@@ -243,9 +243,6 @@ public static class JiaobeiSetup
         Anchor(subtitle.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -230f), new Vector2(-60f, 80f));
         subtitle.rectTransform.pivot = new Vector2(0.5f, 1f);
 
-        var streak = AddText(NewUI("Streak", card), font, "連續聖筊 ●○○", 40f, Gold, FontStyles.Normal);
-        Anchor(streak.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 36f), new Vector2(-60f, 70f));
-        streak.rectTransform.pivot = new Vector2(0.5f, 0f);
 
         // ---- 底部按鈕 ----
         var bottom = NewUI("BottomBar", safe);
@@ -270,7 +267,6 @@ public static class JiaobeiSetup
         ui.resultCard = cardGroup;
         ui.resultTitle = title;
         ui.resultSubtitle = subtitle;
-        ui.streakText = streak;
         EditorUtility.SetDirty(ui);
 
         EditorSceneManager.MarkSceneDirty(canvas.gameObject.scene);

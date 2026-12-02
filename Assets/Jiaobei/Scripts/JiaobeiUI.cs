@@ -23,7 +23,6 @@ public class JiaobeiUI : MonoBehaviour
     public CanvasGroup resultCard;
     public TMP_Text resultTitle;
     public TMP_Text resultSubtitle;
-    public TMP_Text streakText;
 
     [Header("Colors")]
     public Color shengColor = new Color(0.98f, 0.78f, 0.27f); // 金
@@ -34,7 +33,6 @@ public class JiaobeiUI : MonoBehaviour
     [Header("Feedback")]
     public bool vibrateOnResult = true;
 
-    int shengStreak;
     Coroutine cardAnim, pillAnim;
 
     void Awake()
@@ -76,7 +74,7 @@ public class JiaobeiUI : MonoBehaviour
                 break;
             case ThrowState.Ready:
                 SetCard(false);
-                ShowStatus(shengStreak > 0 ? StreakLine() : "鏡頭對準地面，心中默念問題後擲筊");
+                ShowStatus("鏡頭對準地面，心中默念問題後擲筊");
                 break;
             case ThrowState.Flying:
                 SetCard(false);
@@ -95,15 +93,12 @@ public class JiaobeiUI : MonoBehaviour
         switch (result)
         {
             case JiaobeiResult.Sheng:
-                shengStreak++;
                 title = "聖筊"; subtitle = "一平一凸・神明應允"; color = shengColor;
                 break;
             case JiaobeiResult.Xiao:
-                shengStreak = 0;
                 title = "笑筊"; subtitle = "兩面皆平・神明笑而不答，請再請示"; color = xiaoColor;
                 break;
             case JiaobeiResult.Yin:
-                shengStreak = 0;
                 title = "陰筊"; subtitle = "兩面皆凸・神明不同意"; color = yinColor;
                 break;
             case JiaobeiResult.Standing:
@@ -117,20 +112,11 @@ public class JiaobeiUI : MonoBehaviour
         resultTitle.text = title;
         resultTitle.color = color;
         resultSubtitle.text = subtitle;
-        streakText.text = shengStreak > 0 ? StreakLine() : "";
-        streakText.gameObject.SetActive(shengStreak > 0);
         SetCard(true);
 
 #if UNITY_ANDROID || UNITY_IOS
         if (vibrateOnResult) Handheld.Vibrate();
 #endif
-    }
-
-    string StreakLine()
-    {
-        if (shengStreak >= 3) return $"連續 {shengStreak} 次聖筊・神明確認";
-        string dots = new string('●', shengStreak) + new string('○', 3 - shengStreak);
-        return $"連續聖筊 {dots}";
     }
 
     // ---------- 動畫 ----------

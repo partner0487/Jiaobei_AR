@@ -77,10 +77,10 @@ public class ThrowCup : MonoBehaviour
     public float cupMass = 0.05f;
     public float linearDamping = 0.05f;
     [Tooltip("模擬木頭在地上滾動摩擦，讓搖晃自然停下")]
-    public float angularDamping = 0.6f;
-    public float dynamicFriction = 0.45f;
-    public float staticFriction = 0.55f;
-    [Range(0f, 1f)] public float bounciness = 0.3f;
+    public float angularDamping = 0.3f;
+    public float dynamicFriction = 0.6f;
+    public float staticFriction = 0.7f;
+    [Range(0f, 1f)] public float bounciness = 0.45f;
     [Tooltip("低於這個撞擊速度就不反彈（Unity 預設 2 m/s，太高會讓筊直接黏地）")]
     public float bounceThreshold = 0.3f;
     [Tooltip("小物件需要較小的接觸距離（Unity 預設 0.01 m，筊只有約 2 cm 厚）")]
@@ -131,6 +131,8 @@ public class ThrowCup : MonoBehaviour
 
         if (planeManager == null)
             planeManager = FindAnyObjectByType<ARPlaneManager>();
+        foreach (var rb in new[] { rb1, rb2 })
+            if (rb.GetComponent<CupImpactSound>() == null) rb.gameObject.AddComponent<CupImpactSound>();
         if (useHoldPose)
             PlaceInHands();
     }

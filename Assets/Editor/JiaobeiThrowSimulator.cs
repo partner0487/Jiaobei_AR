@@ -61,6 +61,7 @@ public static class JiaobeiThrowSimulator
             int sheng = 0, xiao = 0, yin = 0, standing = 0, fell = 0, timeouts = 0, bothVisible = 0;
             float settleSum = 0f, distSum = 0f;
             int maxSteps = Mathf.CeilToInt(cfg.maxWaitTime / dt);
+            float firstBounceSum = 0f, spreadSum = 0f; int bounceCountSum = 0;
             var dotHist = new int[10];   // 平面法向量 · up，從 -1 到 1 分 10 格
             var upAxisHist = new int[6]; // 靜止時哪個本地軸朝上：+X -X +Y -Y +Z -Z
 
@@ -100,9 +101,11 @@ public static class JiaobeiThrowSimulator
                 float still = 0f;
                 int step = 0;
                 bool fellOff = false;
+                var bounce = new BounceTracker[] { new BounceTracker(), new BounceTracker() };
                 for (; step < maxSteps; step++)
                 {
                     physics.Simulate(dt);
+                    bounce[0].Step(a); bounce[1].Step(b);
                     if (a.position.y < killY || b.position.y < killY) { fellOff = true; break; }
                     still = (ThrowCup.IsStill(a) && ThrowCup.IsStill(b)) ? still + dt : 0f;
                     if (step * dt >= cfg.minSettleDelay && still >= cfg.settleDuration) break;
@@ -112,6 +115,8 @@ public static class JiaobeiThrowSimulator
                 if (step >= maxSteps) timeouts++;
                 settleSum += step * dt;
                 distSum += 0.5f * (Flat(a.position) + Flat(b.position));
+                foreach (var bt in bounce) { firstBounceSum += bt.FirstBounceHeight; bounceCountSum += bt.Count; }
+                spreadSum += Vector3.Distance(a.position, b.position);
                 if (InView(camPos, camRot, a.position) && InView(camPos, camRot, b.position)) bothVisible++;
 
                 foreach (var rb in new[] { a, b })
@@ -140,6 +145,8 @@ public static class JiaobeiThrowSimulator
             if (landed > 0)
                 sb.AppendLine($"  平均靜止時間 {settleSum / landed:F2} s，平均落點距離 {distSum / landed:F2} m");
             sb.AppendLine($"  落地後兩筊都在畫面內 {Pct(bothVisible, trials)}（手機朝下 {pitchMin:F0}~{pitchMax:F0} 度，直式 60 度視角，扣掉上下 UI）");
+            if (landed > 0)
+                sb.AppendLine($"  落地第一下平均彈起 {100f * firstBounceSum / (2 * landed):F1} cm，每片平均彈跳 {(float)bounceCountSum / (2 * landed):F1} 次，兩片最後相距 {100f * spreadSum / landed:F0} cm");
             sb.Append("  平面法向量·up 分佈 [-1→1]：");
             sb.AppendLine(string.Join(" ", dotHist));
             sb.AppendLine($"  靜止時朝上的本地軸 +X {upAxisHist[0]} -X {upAxisHist[1]} +Y {upAxisHist[2]} -Y {upAxisHist[3]} +Z {upAxisHist[4]} -Z {upAxisHist[5]}");
@@ -243,6 +250,32 @@ public static class JiaobeiThrowSimulator
         float vy = local.y / local.z / tanV;   // -1..1（下到上）
         // 上方 25% 有結果卡、下方 12% 有按鈕
         return Mathf.Abs(vx) < 0.95f && vy > -0.76f && vy < 0.5f;
+    }
+
+    /// <summary>偵測落地反彈：垂直速度由下往上翻轉算一次彈跳，記錄第一次彈起的高度。</summary>
+    class BounceTracker
+    {
+        public int Count;
+        public float FirstBounceHeight;
+        float prevVy, impactY, peakY;
+        bool tracking;
+
+        public void Step(Rigidbody rb)
+        {
+            float vy = rb.linearVelocity.y;
+            float y = rb.worldCenterOfMass.y;
+            if (prevVy < -0.3f && vy > 0.05f)
+            {
+                Count++;
+                if (Count == 1) { tracking = true; impactY = y; peakY = y; }
+            }
+            if (tracking)
+            {
+                peakY = Mathf.Max(peakY, y);
+                if (vy < 0f && Count == 1) { FirstBounceHeight = peakY - impactY; tracking = false; }
+            }
+            prevVy = vy;
+        }
     }
 
     static float Flat(Vector3 p) => new Vector2(p.x, p.z).magnitude;
