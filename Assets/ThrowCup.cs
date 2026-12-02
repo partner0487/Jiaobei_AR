@@ -22,13 +22,38 @@ public class ThrowCup : MonoBehaviour
 
     public GameObject throwButton;
 
-    [Header("Throw")]
-    public float forwardImpulse = 1.8f;
-    public float upImpulse = 0.5f;
-    public float torqueImpulse = 15f;
-    // Rigidbody 預設 maxAngularVelocity = 7 rad/s，會把扭力效果截斷
+    [Header("Throw（速度單位 m/s、rad/s，與質量無關）")]
+    [Tooltip("往相機前方（水平）的出手速度範圍")]
+    public Vector2 forwardSpeedRange = new Vector2(0.8f, 1.4f);
+    [Tooltip("往上拋的出手速度範圍")]
+    public Vector2 upSpeedRange = new Vector2(0.6f, 1.2f);
+    [Tooltip("左右隨機偏移速度")]
+    public float sideSpeedJitter = 0.25f;
+    [Tooltip("翻轉轉速範圍（繞筊杯長軸 / 短軸，讓筊會翻面）")]
+    public Vector2 flipSpinRange = new Vector2(10f, 22f);
+    [Tooltip("水平旋轉（不會翻面）的隨機轉速")]
+    public float yawSpinJitter = 4f;
+    [Tooltip("第二個筊比第一個晚多久出手（秒），模擬雙手不同步")]
+    public Vector2 releaseDelayRange = new Vector2(0f, 0.06f);
+    // Rigidbody 預設 maxAngularVelocity = 7 rad/s，會把轉速截斷
     public float maxAngularVelocity = 50f;
-    public Vector3 centerOfMassOffset = new Vector3(0, -0.02f, 0);
+
+    [Header("Physics")]
+    [Tooltip("額外重心偏移（本地座標）。0 = 由碰撞形狀自然計算，結果才會公平")]
+    public Vector3 extraCenterOfMassOffset = Vector3.zero;
+    public float cupMass = 0.05f;
+    public float linearDamping = 0.05f;
+    [Tooltip("模擬木頭在地上滾動摩擦，讓搖晃自然停下")]
+    public float angularDamping = 0.6f;
+    public float dynamicFriction = 0.45f;
+    public float staticFriction = 0.55f;
+    [Range(0f, 1f)] public float bounciness = 0.3f;
+    [Tooltip("低於這個撞擊速度就不反彈（Unity 預設 2 m/s，太高會讓筊直接黏地）")]
+    public float bounceThreshold = 0.3f;
+    [Tooltip("小物件需要較小的接觸距離（Unity 預設 0.01 m，筊只有約 2 cm 厚）")]
+    public float contactOffset = 0.002f;
+    [Tooltip("物理更新頻率（Hz），小又快的物件需要較高頻率")]
+    public int physicsRate = 120;
 
     [Header("AR Plane")]
     [Tooltip("偵測到水平面之前，不能擲筊")]
@@ -53,6 +78,7 @@ public class ThrowCup : MonoBehaviour
     public event System.Action<JiaobeiResult> OnResult;
 
     bool isThrown = false;
+    PhysicsMaterial cupMaterial;
     Button throwButtonComponent;
     GameObject resultPanel;
 
@@ -83,6 +109,7 @@ public class ThrowCup : MonoBehaviour
 
     void Start()
     {
+        SetupGlobalPhysics();
         SetupBody(rb1);
         SetupBody(rb2);
         HideMessage();
@@ -102,11 +129,44 @@ public class ThrowCup : MonoBehaviour
             HideMessage();
     }
 
+    void SetupGlobalPhysics()
+    {
+        Physics.bounceThreshold = bounceThreshold;
+        if (physicsRate > 0)
+            Time.fixedDeltaTime = 1f / physicsRate;
+    }
+
     void SetupBody(Rigidbody rb)
     {
-        rb.ResetCenterOfMass();
-        rb.centerOfMass += centerOfMassOffset; // 微調重心
+        rb.mass = cupMass;
+        rb.linearDamping = linearDamping;
+        rb.angularDamping = angularDamping;
         rb.maxAngularVelocity = maxAngularVelocity;
+        SetHeld(rb, true);
+        rb.solverIterations = 12;
+        rb.solverVelocityIterations = 8;
+
+        rb.ResetCenterOfMass();
+        rb.ResetInertiaTensor();
+        rb.centerOfMass += extraCenterOfMassOffset;
+
+        // 執行時建立材質，避免在 Play 模式改到專案裡的 WoodMaterial 資產
+        if (cupMaterial == null)
+        {
+            cupMaterial = new PhysicsMaterial("CupWood_Runtime")
+            {
+                dynamicFriction = dynamicFriction,
+                staticFriction = staticFriction,
+                bounciness = bounciness,
+                frictionCombine = PhysicsMaterialCombine.Average,
+                bounceCombine = PhysicsMaterialCombine.Maximum
+            };
+        }
+        foreach (var col in rb.GetComponentsInChildren<Collider>())
+        {
+            col.sharedMaterial = cupMaterial;
+            col.contactOffset = contactOffset;
+        }
     }
 
     bool HasHorizontalPlane()
@@ -130,24 +190,80 @@ public class ThrowCup : MonoBehaviour
         HideMessage();
         transform.SetParent(null, true);
 
-        ApplyThrowPhysics(rb1);
-        ApplyThrowPhysics(rb2);
+        StartCoroutine(ReleaseCups());
 
         throwButton.SetActive(false);
         StartCoroutine(WaitForResult(cam.position.y));
     }
 
-    void ApplyThrowPhysics(Rigidbody rb)
+    // 兩個筊各自隨機，第二個稍晚出手
+    IEnumerator ReleaseCups()
     {
-        rb.isKinematic = false;
-        rb.useGravity = true;
+        // 前面（離相機遠）的先出手，後面的才不會撞上還沒放開的那個
+        Vector3 fwd = cam.forward;
+        bool rb1InFront = Vector3.Dot(rb1.position - cam.position, fwd) >=
+                          Vector3.Dot(rb2.position - cam.position, fwd);
+        Rigidbody first = rb1InFront ? rb1 : rb2;
+        Rigidbody second = rb1InFront ? rb2 : rb1;
 
-        // 1. 給予一個向前的衝力 + 一個向上的微力（拋物線）
-        Vector3 forceVec = (cam.forward * forwardImpulse) + (Vector3.up * upImpulse);
-        rb.AddForce(forceVec, ForceMode.Impulse);
+        Launch(first);
+        float delay = Random.Range(releaseDelayRange.x, releaseDelayRange.y);
+        if (delay > 0f)
+            yield return new WaitForSeconds(delay);
+        Launch(second);
+    }
 
-        // 2. 隨機旋轉力，只有旋轉夠快，才能打破重心的「自動校正」
-        rb.AddTorque(Random.insideUnitSphere * torqueImpulse, ForceMode.Impulse);
+    // 拿在手上：kinematic、跟著相機，不開插值與 CCD（kinematic 不支援 CCD，插值會讓筊落後相機）
+    // 丟出去：動態剛體，開插值讓畫面順，開 ContinuousDynamic 避免高速穿透地面或另一個筊
+    static void SetHeld(Rigidbody rb, bool held)
+    {
+        if (held)
+        {
+            if (!rb.isKinematic)
+            {
+                rb.linearVelocity = Vector3.zero;
+                rb.angularVelocity = Vector3.zero;
+            }
+            rb.interpolation = RigidbodyInterpolation.None;
+            rb.collisionDetectionMode = CollisionDetectionMode.Discrete;
+            rb.isKinematic = true;
+            rb.useGravity = false;
+        }
+        else
+        {
+            rb.isKinematic = false;
+            rb.useGravity = true;
+            rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+            rb.interpolation = RigidbodyInterpolation.Interpolate;
+        }
+    }
+
+    void Launch(Rigidbody rb)
+    {
+        SetHeld(rb, false);
+
+        // 相機前方攤平成水平方向，手機朝下時才不會把筊砸進地板
+        Vector3 forward = Vector3.ProjectOnPlane(cam.forward, Vector3.up);
+        if (forward.sqrMagnitude < 1e-4f)
+            forward = Vector3.ProjectOnPlane(cam.up, Vector3.up); // 手機正朝下
+        forward.Normalize();
+        Vector3 right = Vector3.Cross(Vector3.up, forward);
+
+        Vector3 velocity =
+            forward * Random.Range(forwardSpeedRange.x, forwardSpeedRange.y) +
+            Vector3.up * Random.Range(upSpeedRange.x, upSpeedRange.y) +
+            right * Random.Range(-sideSpeedJitter, sideSpeedJitter);
+        rb.linearVelocity = velocity;
+
+        // 翻轉主要繞筊杯本地 X（短軸）與 Z（長軸），這兩軸才會讓筊翻面；
+        // 繞 Y 只是在平面上打轉，給小一點
+        float flip = Random.Range(flipSpinRange.x, flipSpinRange.y);
+        Vector2 dir = Random.insideUnitCircle.normalized;
+        if (dir == Vector2.zero) dir = Vector2.right;
+        Vector3 localSpin = new Vector3(dir.x * flip,
+                                        Random.Range(-yawSpinJitter, yawSpinJitter),
+                                        dir.y * flip);
+        rb.angularVelocity = rb.transform.TransformDirection(localSpin);
     }
 
     IEnumerator WaitForResult(float throwHeight)
@@ -230,13 +346,7 @@ public class ThrowCup : MonoBehaviour
 
     void ResetBody(Rigidbody rb, Pose pose, Vector3 scale)
     {
-        if (!rb.isKinematic)
-        {
-            rb.linearVelocity = Vector3.zero;
-            rb.angularVelocity = Vector3.zero;
-        }
-        rb.isKinematic = true;
-        rb.useGravity = false;
+        SetHeld(rb, true);
 
         rb.transform.localPosition = pose.position;
         rb.transform.localRotation = pose.rotation;
