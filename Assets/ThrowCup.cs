@@ -1,7 +1,5 @@
 ﻿using System.Collections;
 using UnityEngine;
-using UnityEngine.XR.ARFoundation;
-using UnityEngine.XR.ARSubsystems;
 
 public enum JiaobeiResult
 {
@@ -15,7 +13,7 @@ public enum JiaobeiResult
 
 public enum ThrowState
 {
-    Scanning, // 還沒偵測到水平面
+    Scanning, // 還沒找到地面
     Ready,    // 筊杯在手上，可以擲
     Flying,   // 擲出去了，等筊杯停下
     Result    // 已有結果，等使用者收筊
@@ -50,12 +48,10 @@ public class ThrowCup : MonoBehaviour
     public float reachDuration = 0.5f;
     [Tooltip("伸手時雙手隨機傾斜的角度（度）：前後俯仰與左右翻轉，兩片一起轉、不會互相卡住")]
     public Vector2 reachTiltJitter = new Vector2(8f, 8f);
-    [Tooltip("偵測不到地面時，假設地面在相機下方多少公尺")]
-    public float fallbackFloorDepth = 1.2f;
 
     [Header("Floor（接住筊杯的隱形地板）")]
-    [Tooltip("AR 剛偵測到的平面常常只有一小塊，筊落在範圍外會直接穿下去。擲筊時在地面高度放一塊看不見的大地板接住。")]
-    public bool useFloorCatcher = true;
+    [Tooltip("找地面、鎖定地面高度的元件，留空會自動在場景中尋找")]
+    public FloorFinder floorFinder;
     [Tooltip("隱形地板邊長（公尺）")]
     public float floorCatcherSize = 20f;
 
@@ -94,12 +90,6 @@ public class ThrowCup : MonoBehaviour
     [Tooltip("物理更新頻率（Hz），小又快的物件需要較高頻率")]
     public int physicsRate = 120;
 
-    [Header("AR Plane")]
-    [Tooltip("偵測到水平面之前，不能擲筊")]
-    public bool requirePlaneBeforeThrow = true;
-    [Tooltip("留空會自動在場景中尋找")]
-    public ARPlaneManager planeManager;
-
     [Header("Result")]
     [Tooltip("筊杯平面的法向量（模型本地座標）。此模型平面在 y=0、朝 -Y")]
     public Vector3 flatFaceLocalNormal = Vector3.down;
@@ -135,8 +125,8 @@ public class ThrowCup : MonoBehaviour
         cupScale1 = rb1.transform.localScale;
         cupScale2 = rb2.transform.localScale;
 
-        if (planeManager == null)
-            planeManager = FindAnyObjectByType<ARPlaneManager>();
+        if (floorFinder == null)
+            floorFinder = FindAnyObjectByType<FloorFinder>();
         foreach (var rb in new[] { rb1, rb2 })
             if (rb.GetComponent<CupImpactSound>() == null) rb.gameObject.AddComponent<CupImpactSound>();
         if (useHoldPose)
@@ -216,7 +206,7 @@ public class ThrowCup : MonoBehaviour
         OnStateChanged?.Invoke(state);
     }
 
-    public bool IsSurfaceReady() => !requirePlaneBeforeThrow || HasHorizontalPlane();
+    public bool IsSurfaceReady() => floorFinder != null && floorFinder.IsReady;
 
     public void ApplyGlobalPhysics()
     {
@@ -264,18 +254,6 @@ public class ThrowCup : MonoBehaviour
         }
     }
 
-    bool HasHorizontalPlane()
-    {
-        if (planeManager == null) return true; // 沒有 AR 平面系統時不阻擋
-        foreach (var plane in planeManager.trackables)
-        {
-            if (plane.alignment == PlaneAlignment.HorizontalUp &&
-                plane.trackingState == TrackingState.Tracking)
-                return true;
-        }
-        return false;
-    }
-
     public void Throw()
     {
         if (isThrown || !IsSurfaceReady()) return;
@@ -291,12 +269,14 @@ public class ThrowCup : MonoBehaviour
     IEnumerator ThrowSequence()
     {
         float throwHeight = cam.position.y;
+        // 這一擲用的地面高度在這裡就定下來，之後偵測再怎麼變都不影響
+        float floorY = floorFinder.FloorY;
 
         if (reachOverTarget)
         {
             // 雙手捧筊往鏡頭正前方伸出去
-            Vector3 release = FindReleasePoint(out float floorY);
-            PlaceFloorCatcher(release, floorY);
+            Vector3 release = ReleasePoint(cam.position, cam.forward, floorY);
+            PlaceFloor(release, floorY);
             GetDropPoses(release, cam.forward, out Pose to1, out Pose to2);
             Pose from1 = new Pose(rb1.position, rb1.rotation);
             Pose from2 = new Pose(rb2.position, rb2.rotation);
@@ -313,7 +293,7 @@ public class ThrowCup : MonoBehaviour
         }
         else
         {
-            PlaceFloorCatcher(cam.position, FindFloorY(cam.position));
+            PlaceFloor(cam.position, floorY);
         }
 
         yield return ReleaseCups();
@@ -326,62 +306,18 @@ public class ThrowCup : MonoBehaviour
                                             Quaternion.Slerp(from.rotation, to.rotation, k));
     }
 
-    /// <summary>鬆手點：鏡頭正前方 reachDistance 處；地面高度先往下打 AR 平面，打不到用假設值。</summary>
-    public Vector3 FindReleasePoint() => FindReleasePoint(out _);
-
-    public Vector3 FindReleasePoint(out float floorY)
-    {
-        Vector3 ahead = cam.position + cam.forward * reachDistance;
-        floorY = FindFloorY(ahead);
-        return ReleasePoint(cam.position, cam.forward, floorY);
-    }
-
-    /// <summary>
-    /// 某個位置下方的地面高度：先往下打 AR 平面；正下方沒有平面時，
-    /// 用目前偵測到最大的水平面（通常是地板）；都沒有就假設在相機下方 fallbackFloorDepth。
-    /// </summary>
-    public float FindFloorY(Vector3 at)
-    {
-        float best = float.MaxValue, y = float.NaN;
-        var down = new Ray(new Vector3(at.x, cam.position.y, at.z), Vector3.down);
-        foreach (var hit in Physics.RaycastAll(down, 4f, ~0, QueryTriggerInteraction.Ignore))
-        {
-            if (hit.rigidbody == rb1 || hit.rigidbody == rb2) continue;
-            if (floorCatcher != null && hit.collider == floorCatcher) continue;
-            if (hit.normal.y < 0.7f) continue; // 只要水平面
-            if (hit.distance < best) { best = hit.distance; y = hit.point.y; }
-        }
-        if (!float.IsNaN(y)) return y;
-
-        if (planeManager != null)
-        {
-            float bestArea = 0f;
-            foreach (var plane in planeManager.trackables)
-            {
-                if (plane.alignment != PlaneAlignment.HorizontalUp || plane.trackingState != TrackingState.Tracking) continue;
-                if (plane.center.y > cam.position.y) continue;
-                float area = plane.size.x * plane.size.y;
-                if (area > bestArea) { bestArea = area; y = plane.center.y; }
-            }
-            if (!float.IsNaN(y)) return y;
-        }
-        return cam.position.y - fallbackFloorDepth;
-    }
-
     BoxCollider floorCatcher;
 
-    void PlaceFloorCatcher(Vector3 at, float floorY)
+    /// <summary>在地面高度放一塊看不見的大地板接住筊杯，並顯示影子。</summary>
+    void PlaceFloor(Vector3 at, float floorY)
     {
-        if (!useFloorCatcher) return;
         if (floorCatcher == null)
-        {
-            var go = new GameObject("FloorCatcher");
-            floorCatcher = go.AddComponent<BoxCollider>();
-        }
+            floorCatcher = new GameObject("FloorCatcher").AddComponent<BoxCollider>();
         floorCatcher.size = new Vector3(floorCatcherSize, 1f, floorCatcherSize);
         floorCatcher.center = new Vector3(0f, -0.5f, 0f); // 上表面就在 floorY
         floorCatcher.transform.SetPositionAndRotation(new Vector3(at.x, floorY, at.z), Quaternion.identity);
         floorCatcher.gameObject.SetActive(true);
+        floorFinder.ShowShadow(at, floorY);
     }
 
     /// <summary>鏡頭正前方 reachDistance 的點，高度限制在地面（floorY）上方 releaseHeightRange 內。</summary>
@@ -551,6 +487,7 @@ public class ThrowCup : MonoBehaviour
         isThrown = false;
         LastResult = JiaobeiResult.None;
         if (floorCatcher != null) floorCatcher.gameObject.SetActive(false);
+        if (floorFinder != null) floorFinder.HideShadow();
 
         // 重新掛回 Camera，並還原相對位置（worldPositionStays = false）
         transform.SetParent(cam, false);
@@ -563,6 +500,13 @@ public class ThrowCup : MonoBehaviour
             PlaceInHands();
 
         SetState(IsSurfaceReady() ? ThrowState.Ready : ThrowState.Scanning);
+    }
+
+    /// <summary>重新找地面（換地方，或高度看起來不對時）。</summary>
+    public void Relocate()
+    {
+        if (floorFinder != null) floorFinder.Rescan();
+        ResetCup();
     }
 
     void ResetBody(Rigidbody rb, Pose pose, Vector3 scale)

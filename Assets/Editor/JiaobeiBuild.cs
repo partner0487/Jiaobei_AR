@@ -11,8 +11,8 @@ using UnityEngine;
 /// </summary>
 public static class JiaobeiBuild
 {
-    public const string Version = "0.1.1";
-    public const int VersionCode = 2;
+    public const string Version = "0.1.2";
+    public const int VersionCode = 3;
 
     [MenuItem("Jiaobei/Build Android APK")]
     static void Menu() => Debug.Log(BuildAndroidApk());

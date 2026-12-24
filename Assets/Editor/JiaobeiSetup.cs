@@ -219,7 +219,7 @@ public static class JiaobeiSetup
         AddImage(pill, rounded, Panel, sliced: true);
         var pillGroup = pill.gameObject.AddComponent<CanvasGroup>();
         pillGroup.blocksRaycasts = false;
-        var statusText = AddText(NewUI("StatusText", pill), font, "慢慢移動手機，掃描地面或桌面", 40f, Cream, FontStyles.Normal);
+        var statusText = AddText(NewUI("StatusText", pill), font, "鏡頭朝向地面，左右慢慢移動手機", 40f, Cream, FontStyles.Normal);
         Stretch(statusText.rectTransform, new Vector2(32f, 8f));
 
         // ---- 結果卡 ----
@@ -251,6 +251,7 @@ public static class JiaobeiSetup
 
         var throwBtn = StyleRoundButton(oldThrow, bottom, circle, font);
         var resetBtn = StylePillButton(oldReset, bottom, rounded, font);
+        var relocateBtn = CreateRelocateButton(bottom, rounded, font);
 
         // 清掉按鈕原本在場景裡綁的 OnClick（改由 JiaobeiUI 綁，避免呼叫兩次）
         ClearPersistent(throwBtn);
@@ -262,6 +263,7 @@ public static class JiaobeiSetup
         ui.cup = cup;
         ui.throwButton = throwBtn;
         ui.resetButton = resetBtn;
+        ui.relocateButton = relocateBtn;
         ui.statusPill = pillGroup;
         ui.statusText = statusText;
         ui.resultCard = cardGroup;
@@ -272,6 +274,66 @@ public static class JiaobeiSetup
         EditorSceneManager.MarkSceneDirty(canvas.gameObject.scene);
         EditorSceneManager.SaveScene(canvas.gameObject.scene);
         return "UI 已建立並存檔場景";
+    }
+
+    /// <summary>擲筊按鈕右邊的小按鈕：重新找地面。</summary>
+    static Button CreateRelocateButton(RectTransform parent, Sprite rounded, TMP_FontAsset font)
+    {
+        var rt = NewUI("RelocateButton", parent);
+        Anchor(rt, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-40f, 185f), new Vector2(270f, 110f));
+        rt.pivot = new Vector2(1f, 0f);
+        var img = AddImage(rt, rounded, Panel, sliced: true);
+        img.raycastTarget = true;
+        var label = AddText(NewUI("Label", rt), font, "重新定位", 42f, Cream, FontStyles.Normal);
+        Stretch(label.rectTransform);
+        var btn = rt.gameObject.AddComponent<Button>();
+        btn.targetGraphic = img;
+        return btn;
+    }
+
+    // ==================== 地面 ====================
+
+    /// <summary>建立 FloorFinder、特徵點管理員與影子材質，並拿掉平面的白點與遮擋層。</summary>
+    [MenuItem("Jiaobei/Setup Floor Finder")]
+    public static string SetupFloor()
+    {
+        var cup = Object.FindAnyObjectByType<ThrowCup>();
+        var planes = Object.FindAnyObjectByType<UnityEngine.XR.ARFoundation.ARPlaneManager>();
+        if (cup == null || planes == null) return "找不到 ThrowCup / ARPlaneManager";
+
+        // 不指定 prefab：平面只當資料用，不畫白點，也不會有遮住筊杯的遮擋層和會變動的碰撞體
+        Undo.RecordObject(planes, "Jiaobei floor");
+        planes.planePrefab = null;
+        planes.requestedDetectionMode = UnityEngine.XR.ARSubsystems.PlaneDetectionMode.Horizontal;
+        PrefabUtility.RecordPrefabInstancePropertyModifications(planes);
+
+        var points = planes.GetComponent<UnityEngine.XR.ARFoundation.ARPointCloudManager>();
+        if (points == null) points = Undo.AddComponent<UnityEngine.XR.ARFoundation.ARPointCloudManager>(planes.gameObject);
+
+        EnsureDir(MatDir);
+        Material shadow = CreateOrLoadMaterial(MatDir + "/ShadowOnly.mat", Shader.Find("Jiaobei/Shadow Only"));
+
+        var finder = Object.FindAnyObjectByType<FloorFinder>();
+        if (finder == null)
+        {
+            var go = new GameObject("FloorFinder");
+            Undo.RegisterCreatedObjectUndo(go, "Jiaobei floor");
+            finder = go.AddComponent<FloorFinder>();
+        }
+        finder.cam = cup.cam.GetComponent<Camera>();
+        finder.session = Object.FindAnyObjectByType<UnityEngine.XR.ARFoundation.ARSession>();
+        finder.planeManager = planes;
+        finder.pointCloudManager = points;
+        finder.raycastManager = Object.FindAnyObjectByType<UnityEngine.XR.ARFoundation.ARRaycastManager>();
+        finder.shadowMaterial = shadow;
+        cup.floorFinder = finder;
+        EditorUtility.SetDirty(finder);
+        EditorUtility.SetDirty(cup);
+
+        AssetDatabase.SaveAssets();
+        EditorSceneManager.MarkSceneDirty(cup.gameObject.scene);
+        EditorSceneManager.SaveScene(cup.gameObject.scene);
+        return "FloorFinder 已建立並存檔場景";
     }
 
     static Button StyleRoundButton(GameObject go, RectTransform parent, Sprite circle, TMP_FontAsset font)

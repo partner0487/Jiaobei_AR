@@ -2,6 +2,8 @@ using System.Collections;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.XR.ARFoundation;
+using UnityEngine.XR.ARSubsystems;
 
 /// <summary>
 /// 擲筊畫面：依 ThrowCup 的狀態切換按鈕、提示與結果卡。
@@ -14,6 +16,8 @@ public class JiaobeiUI : MonoBehaviour
     [Header("Buttons")]
     public Button throwButton;
     public Button resetButton;
+    [Tooltip("重新定位：重新找地面")]
+    public Button relocateButton;
 
     [Header("Status")]
     public CanvasGroup statusPill;
@@ -34,24 +38,30 @@ public class JiaobeiUI : MonoBehaviour
     public bool vibrateOnResult = true;
 
     Coroutine cardAnim, pillAnim;
+    FloorFinder floor;
+    string shownStatus;
 
     void Awake()
     {
         if (cup == null) cup = FindAnyObjectByType<ThrowCup>();
         throwButton.onClick.AddListener(() => cup.Throw());
         resetButton.onClick.AddListener(() => cup.ResetCup());
+        relocateButton.onClick.AddListener(() => cup.Relocate());
+        floor = cup.floorFinder != null ? cup.floorFinder : FindAnyObjectByType<FloorFinder>();
     }
 
     void OnEnable()
     {
         cup.OnStateChanged += HandleState;
         cup.OnResult += HandleResult;
+        floor.OnChanged += RefreshStatus;
     }
 
     void OnDisable()
     {
         cup.OnStateChanged -= HandleState;
         cup.OnResult -= HandleResult;
+        floor.OnChanged -= RefreshStatus;
     }
 
     void Start()
@@ -65,25 +75,46 @@ public class JiaobeiUI : MonoBehaviour
         throwButton.gameObject.SetActive(state == ThrowState.Ready || state == ThrowState.Scanning);
         throwButton.interactable = state == ThrowState.Ready;
         resetButton.gameObject.SetActive(state == ThrowState.Result);
+        relocateButton.gameObject.SetActive(state == ThrowState.Ready);
+        if (state != ThrowState.Result) SetCard(false);
+        RefreshStatus();
+    }
 
-        switch (state)
+    void RefreshStatus()
+    {
+        switch (cup.State)
         {
             case ThrowState.Scanning:
-                SetCard(false);
-                ShowStatus("鏡頭朝向地面，左右慢慢移動手機");
+                ShowStatus(floor.IsTracking ? "鏡頭朝向地面，左右慢慢移動手機" : NotTrackingHint());
                 break;
             case ThrowState.Ready:
-                SetCard(false);
-                ShowStatus("鏡頭對準地面，心中默念問題後擲筊");
+                ShowStatus(floor.Status == FloorStatus.Locked
+                    ? "鏡頭對準地面，心中默念問題後擲筊"
+                    : "還在找地面，可以先擲筊");
                 break;
-            case ThrowState.Flying:
-                SetCard(false);
-                ShowStatus(null);
-                break;
-            case ThrowState.Result:
+            default:
                 ShowStatus(null);
                 break;
         }
+    }
+
+    /// <summary>AR 還不知道手機位置時，直接說原因，使用者才知道怎麼處理。</summary>
+    static string NotTrackingHint()
+    {
+        switch (ARSession.notTrackingReason)
+        {
+            case NotTrackingReason.InsufficientLight: return "光線不足，請到亮一點的地方";
+            case NotTrackingReason.InsufficientFeatures: return "看不出紋路，請對準有花紋的地面";
+            case NotTrackingReason.ExcessiveMotion: return "移動太快，請慢一點";
+            case NotTrackingReason.CameraUnavailable: return "相機被其他 App 占用";
+            default: return "AR 啟動中，請慢慢移動手機";
+        }
+    }
+
+    void Update()
+    {
+        // 追蹤失敗的原因沒有事件可以訂閱，只能在掃描時看著它
+        if (cup.State == ThrowState.Scanning && !floor.IsTracking) RefreshStatus();
     }
 
     void HandleResult(JiaobeiResult result)
@@ -123,7 +154,8 @@ public class JiaobeiUI : MonoBehaviour
 
     void ShowStatus(string message)
     {
-        if (statusPill == null) return;
+        if (statusPill == null || message == shownStatus) return;
+        shownStatus = message;
         if (!string.IsNullOrEmpty(message)) statusText.text = message;
         Restart(ref pillAnim, Fade(statusPill, !string.IsNullOrEmpty(message), 0.2f, 1f));
     }
